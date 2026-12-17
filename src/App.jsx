@@ -1,15 +1,19 @@
+
 import { useState, useEffect } from "react";
 import { Routes, Route, NavLink, useLocation } from "react-router";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
-import Beranda from "./components/Beranda";
-import Watchlist from "./components/Watchlist";
-import TambahJudul from "./components/TambahJudul";
-import ProgresTontonan from "./components/ProgresTontonan";
-import SudahDitonton from "./components/SudahDitonton";
-import CariTontonan from "./components/CariTontonan";
-import StatistikSaya from "./components/StatistikSaya";
-import CaraPakai from "./components/CaraPakai";
+
+import Header from "./layouts/Header";
+import Footer from "./layouts/Footer";
+
+import Beranda from "./pages/Beranda";
+import Watchlist from "./pages/Watchlist";
+import TambahJudul from "./pages/TambahJudul";
+import ProgresTontonan from "./pages/ProgresTontonan";
+import SudahDitonton from "./pages/SudahDitonton";
+import CariTontonan from "./pages/CariTontonan";
+import StatistikSaya from "./pages/StatistikSaya";
+import CaraPakai from "./pages/CaraPakai";
+
 import { dataAwal } from "./data/tontonan";
 
 const aktif = "px-3 py-1 rounded font-bold text-white bg-red-600";
@@ -58,29 +62,105 @@ export default function App() {
     <div className="latar min-h-screen flex flex-col text-white">
       <div className="sticky top-0 z-10 bg-black border-b-2 border-red-700">
         <Header />
+
         <nav className="flex flex-wrap gap-1 px-4 py-3">
-          <NavLink to="/" end className={kelas}>Beranda</NavLink>
-          <NavLink to="/daftar" className={kelas}>Watchlist</NavLink>
-          <NavLink to="/tambah" className={kelas}>+ Tambah Judul</NavLink>
-          <NavLink to="/progres" className={kelas}>Progres Tontonan</NavLink>
-          <NavLink to="/riwayat" className={kelas}>Sudah Ditonton</NavLink>
-          <NavLink to="/rekomendasi" className={kelas}>Cari Tontonan</NavLink>
-          <NavLink to="/statistik" className={kelas}>Statistik Saya</NavLink>
-          <NavLink to="/tentang" className={kelas}>Cara Pakai</NavLink>
+          <NavLink to="/" end className={kelas}>
+            Beranda
+          </NavLink>
+
+          <NavLink to="/daftar" className={kelas}>
+            Watchlist
+          </NavLink>
+
+          <NavLink to="/tambah" className={kelas}>
+            + Tambah Judul
+          </NavLink>
+
+          <NavLink to="/progres" className={kelas}>
+            Progres Tontonan
+          </NavLink>
+
+          <NavLink to="/riwayat" className={kelas}>
+            Sudah Ditonton
+          </NavLink>
+
+          <NavLink to="/rekomendasi" className={kelas}>
+            Cari Tontonan
+          </NavLink>
+
+          <NavLink to="/statistik" className={kelas}>
+            Statistik Saya
+          </NavLink>
+
+          <NavLink to="/tentang" className={kelas}>
+            Cara Pakai
+          </NavLink>
         </nav>
+
         <TeksBerjalan tontonan={tontonan} />
       </div>
 
       <div key={lokasi.pathname} className="halaman flex-1">
         <Routes>
-          <Route path="/" element={<Beranda tontonan={tontonan} />} />
-          <Route path="/daftar" element={<Watchlist tontonan={tontonan} setTontonan={setTontonan} />} />
-          <Route path="/tambah" element={<TambahJudul tontonan={tontonan} setTontonan={setTontonan} />} />
-          <Route path="/progres" element={<ProgresTontonan tontonan={tontonan} setTontonan={setTontonan} />} />
-          <Route path="/riwayat" element={<SudahDitonton tontonan={tontonan} setTontonan={setTontonan} />} />
-          <Route path="/rekomendasi" element={<CariTontonan />} />
-          <Route path="/statistik" element={<StatistikSaya tontonan={tontonan} />} />
-          <Route path="/tentang" element={<CaraPakai />} />
+          <Route
+            path="/"
+            element={<Beranda tontonan={tontonan} />}
+          />
+
+          <Route
+            path="/daftar"
+            element={
+              <Watchlist
+                tontonan={tontonan}
+                setTontonan={setTontonan}
+              />
+            }
+          />
+
+          <Route
+            path="/tambah"
+            element={
+              <TambahJudul
+                tontonan={tontonan}
+                setTontonan={setTontonan}
+              />
+            }
+          />
+
+          <Route
+            path="/progres"
+            element={
+              <ProgresTontonan
+                tontonan={tontonan}
+                setTontonan={setTontonan}
+              />
+            }
+          />
+
+          <Route
+            path="/riwayat"
+            element={
+              <SudahDitonton
+                tontonan={tontonan}
+                setTontonan={setTontonan}
+              />
+            }
+          />
+
+          <Route
+            path="/rekomendasi"
+            element={<CariTontonan />}
+          />
+
+          <Route
+            path="/statistik"
+            element={<StatistikSaya tontonan={tontonan} />}
+          />
+
+          <Route
+            path="/tentang"
+            element={<CaraPakai />}
+          />
         </Routes>
       </div>
 
