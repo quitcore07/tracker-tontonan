@@ -1,116 +1,240 @@
-import { daftarFormat } from "../data/tontonan";
-
-const merah = "bg-red-600 hover:bg-red-700 px-4 py-2 rounded font-semibold";
-const abu = "bg-neutral-700 hover:bg-neutral-600 px-4 py-2 rounded";
-
 export default function ProgresEpisode({ tontonan, setTontonan }) {
   function ubah(id, dataBaru) {
     setTontonan(
-      tontonan.map((t) => (t.id === id ? { ...t, ...dataBaru } : t))
+      tontonan.map((t) => {
+        if (t.id !== id) return t;
+
+        // Membersihkan data Season dan Part lama.
+        const {
+          season,
+          part,
+          ...dataLama
+        } = t;
+
+        return {
+          ...dataLama,
+          ...dataBaru,
+        };
+      })
     );
   }
 
-  return (
-    <main className="max-w-3xl mx-auto px-6 py-10">
-      <h2 className="text-3xl font-black mb-2">Progres Tontonan</h2>
-      <p className="text-neutral-400 mb-6">Catat sampai mana kamu menonton</p>
+  const tombolMerah =
+    "rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 active:scale-95";
 
-      {tontonan.length === 0 && (
-        <p className="text-neutral-500">
-          Belum ada judul. Tambahkan dulu lewat menu + Tambah Judul.
+  const tombolAbu =
+    "rounded-full bg-neutral-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-700 active:scale-95";
+
+  const tombolSelesai =
+    "rounded-full border border-green-500 px-5 py-2.5 text-sm font-semibold text-green-400 transition hover:bg-green-500 hover:text-black active:scale-95";
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+      {/* Header */}
+      <div className="mb-8">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
+          Watching Progress
         </p>
+
+        <h2 className="text-3xl font-black text-white sm:text-4xl">
+          Progres Tontonan
+        </h2>
+
+        <p className="mt-2 text-sm text-neutral-400">
+          Catat sampai mana kamu menonton.
+        </p>
+      </div>
+
+      {/* Jika belum ada tontonan */}
+      {tontonan.length === 0 && (
+        <div className="rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center">
+          <div className="mb-3 text-5xl">🎬</div>
+
+          <h3 className="font-bold text-white">
+            Belum ada progres tontonan
+          </h3>
+
+          <p className="mt-2 text-sm text-neutral-400">
+            Tambahkan film atau serial melalui menu Tambah Judul.
+          </p>
+        </div>
       )}
 
-      {tontonan.map((t) => {
-        const format = t.format || "Serial";
-        const season = t.season || 1;
-        const episode = t.episode || 0;
-        const part = t.part || 1;
-        const terkunci = format === "Serial" && episode < 1;
+      {/* Daftar tontonan */}
+      <div className="flex flex-col gap-5">
+        {tontonan.map((t) => {
+          const format = t.format || "Serial";
+          const episode = Math.max(Number(t.episode) || 0, 0);
 
-        return (
-          <div key={t.id} className="bg-neutral-900 rounded-lg p-5 mb-4">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <div>
-                <p className="font-bold text-lg">{t.judul}</p>
-                <p className="text-sm text-neutral-400">
-                  {t.kategori} • {t.status}
-                </p>
-                <select
-                  value={format}
-                  onChange={(e) => ubah(t.id, { format: e.target.value })}
-                  className="mt-2 bg-neutral-800 rounded px-2 py-1 text-sm"
-                >
-                  {daftarFormat.map((f) => (
-                    <option key={f} value={f}>{f}</option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-3xl font-black text-red-500">
-                {format === "Serial" ? `S${season} • Ep ${episode}` : `Part ${part}`}
-              </p>
-            </div>
+          const terkunci =
+            format === "Serial" && episode < 1;
 
-            {t.status === "Selesai" ? (
-              <button onClick={() => ubah(t.id, { status: "Sedang ditonton" })} className={merah}>
-                Tonton Lagi
-              </button>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {format === "Serial" ? (
-                  <>
-                    <button onClick={() => ubah(t.id, { episode: episode + 1 })} className={merah}>
-                      Episode Berikutnya
-                    </button>
-                    <button onClick={() => ubah(t.id, { episode: Math.max(episode - 1, 0) })} className={abu}>
-                      Kurangi Ep
-                    </button>
-                    <button onClick={() => ubah(t.id, { season: season + 1, episode: 0 })} className={abu}>
-                      Season Berikutnya
-                    </button>
-                    <button onClick={() => ubah(t.id, { season: Math.max(season - 1, 1) })} className={abu}>
-                      Kurangi Season
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button onClick={() => ubah(t.id, { part: part + 1 })} className={merah}>
-                      Part Berikutnya
-                    </button>
-                    <button onClick={() => ubah(t.id, { part: Math.max(part - 1, 1) })} className={abu}>
-                      Kurangi Part
-                    </button>
-                  </>
-                )}
-                <button
-                  onClick={() =>
-                    ubah(t.id, format === "Serial" ? { season: 1, episode: 0 } : { part: 1 })
-                  }
-                  className="bg-neutral-800 hover:bg-neutral-700 px-4 py-2 rounded"
-                >
-                  Reset
-                </button>
-                <button
-                  onClick={() => ubah(t.id, { status: "Selesai" })}
-                  disabled={terkunci}
-                  className={
-                    terkunci
-                      ? "border border-red-500 text-red-400 px-4 py-2 rounded cursor-not-allowed"
-                      : "border border-green-500 text-green-400 hover:bg-green-500 hover:text-black px-4 py-2 rounded"
-                  }
-                >
-                  Tandai Selesai
-                </button>
-                {terkunci && (
-                  <p className="w-full border border-red-500 rounded px-3 py-2 text-sm text-red-400">
-                    Tombol <b>"Tandai Selesai"</b> masih terkunci. Tonton minimal <b>1 episode</b> untuk membukanya.
-                  </p>
-                )}
+          const selesai = t.status === "Selesai";
+
+          return (
+            <article
+              key={t.id}
+              className="group overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
+            >
+              <div className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-6 sm:p-5">
+                {/* Poster */}
+                <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-neutral-800 sm:mx-0 sm:w-40">
+                  {t.poster ? (
+                    <img
+                      src={t.poster}
+                      alt={`Poster ${t.judul}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
+                      <span className="text-4xl">🎬</span>
+
+                      <p className="text-xs text-neutral-500">
+                        Poster belum tersedia
+                      </p>
+                    </div>
+                  )}
+
+                  <span className="absolute left-2 top-2 rounded-full bg-black/80 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
+                    {format}
+                  </span>
+                </div>
+
+                {/* Informasi dan kontrol */}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="mb-4">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-neutral-800 px-3 py-1 text-xs font-medium text-neutral-300">
+                        {t.kategori || "Lainnya"}
+                      </span>
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          selesai
+                            ? "bg-green-500/10 text-green-400"
+                            : "bg-red-500/10 text-red-400"
+                        }`}
+                      >
+                        {t.status || "Belum ditonton"}
+                      </span>
+                    </div>
+
+                    <h3 className="break-words text-xl font-black text-white sm:text-2xl">
+                      {t.judul}
+                    </h3>
+                  </div>
+
+                  {/* Informasi progres */}
+                  <div className="mb-5 rounded-2xl border border-neutral-800 bg-black/20 p-4">
+                    {format === "Serial" ? (
+                      <>
+                        <p className="text-xs font-medium text-neutral-500">
+                          Progres saat ini
+                        </p>
+
+                        <p className="mt-1 text-2xl font-black text-red-500">
+                          Episode {episode}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-xs font-medium text-neutral-500">
+                          Jenis tontonan
+                        </p>
+
+                        <p className="mt-1 text-xl font-bold text-red-500">
+                          Film
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Kontrol progres */}
+                  <div className="mt-auto">
+                    {selesai ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          ubah(t.id, {
+                            status: "Sedang ditonton",
+                          })
+                        }
+                        className={tombolMerah}
+                      >
+                        Tonton Lagi
+                      </button>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {format === "Serial" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                ubah(t.id, {
+                                  episode: episode + 1,
+                                })
+                              }
+                              className={tombolMerah}
+                            >
+                              + Episode
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={episode <= 0}
+                              onClick={() =>
+                                ubah(t.id, {
+                                  episode: Math.max(episode - 1, 0),
+                                })
+                              }
+                              className={`${tombolAbu} disabled:cursor-not-allowed disabled:opacity-40`}
+                            >
+                              − Episode
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                ubah(t.id, { episode: 0 })
+                              }
+                              className={tombolAbu}
+                            >
+                              Reset
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            ubah(t.id, { status: "Selesai" })
+                          }
+                          disabled={terkunci}
+                          className={
+                            terkunci
+                              ? "cursor-not-allowed rounded-full border border-red-500/50 px-5 py-2.5 text-sm font-semibold text-red-400/50"
+                              : tombolSelesai
+                          }
+                        >
+                          Tandai Selesai
+                        </button>
+
+                        {terkunci && (
+                          <p className="w-full rounded-2xl border border-red-500/30 bg-red-950/20 px-4 py-3 text-xs leading-relaxed text-red-400">
+                            Tonton minimal 1 episode untuk membuka tombol Tandai Selesai.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
     </main>
   );
 }

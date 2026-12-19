@@ -16,13 +16,6 @@ import CaraPakai from "./pages/CaraPakai";
 
 import { dataAwal } from "./data/tontonan";
 
-const aktif = "px-3 py-1 rounded font-bold text-white bg-red-600";
-const biasa = "px-3 py-1 rounded text-neutral-300 hover:text-white hover:bg-neutral-800";
-
-function kelas({ isActive }) {
-  return isActive ? aktif : biasa;
-}
-
 function ambilData() {
   const simpanan = localStorage.getItem("tontonan");
   return simpanan ? JSON.parse(simpanan) : dataAwal;
@@ -34,12 +27,12 @@ function TeksBerjalan({ tontonan }) {
   const durasi = Math.max(20, tontonan.length * 4) + "s";
 
   return (
-    <div className="overflow-hidden bg-red-700 py-1 text-sm font-semibold">
+    <div className="overflow-hidden bg-red-700 py-1 text-xs font-semibold">
       <div className="jalur" style={{ animationDuration: durasi }}>
         {[1, 2].map((salinan) => (
           <div key={salinan} className="grup" aria-hidden={salinan === 2}>
             {tontonan.map((t) => (
-              <span key={t.id} className="px-6 whitespace-nowrap">
+              <span key={t.id} className="px-4 whitespace-nowrap">
                 ▶ {t.judul} • {t.status}
               </span>
             ))}
@@ -52,50 +45,101 @@ function TeksBerjalan({ tontonan }) {
 
 export default function App() {
   const [tontonan, setTontonan] = useState(ambilData);
+  const [menuOpen, setMenuOpen] = useState(false);
+
   const lokasi = useLocation();
 
   useEffect(() => {
     localStorage.setItem("tontonan", JSON.stringify(tontonan));
   }, [tontonan]);
 
+  // Kunci scroll halaman ketika menu HP terbuka.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const posisiScroll = window.scrollY;
+
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${posisiScroll}px`;
+    document.body.style.width = "100%";
+
+    return () => {
+      document.body.style.position = "";
+      document.body.style.top = "";
+      document.body.style.width = "";
+
+      window.scrollTo(0, posisiScroll);
+    };
+  }, [menuOpen]);
+
+  // Tutup menu ketika pengguna berpindah halaman.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [lokasi.pathname]);
+
+  function kelas({ isActive }) {
+    return isActive
+      ? "block px-4 py-3 md:px-3 md:py-2 rounded-lg font-bold text-white bg-red-600"
+      : "block px-4 py-3 md:px-3 md:py-2 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors";
+  }
+
   return (
     <div className="latar min-h-screen flex flex-col text-white">
-      <div className="sticky top-0 z-10 bg-black border-b-2 border-red-700">
-        <Header />
+      <div className="sticky top-0 z-20 bg-black border-b border-red-800">
 
-        <nav className="flex flex-wrap gap-1 px-4 py-3">
-          <NavLink to="/" end className={kelas}>
-            Beranda
-          </NavLink>
+        <div className="relative">
+          <Header
+            menuOpen={menuOpen}
+            onMenuToggle={() => setMenuOpen(!menuOpen)}
+          />
 
-          <NavLink to="/daftar" className={kelas}>
-            Watchlist
-          </NavLink>
+          <nav
+            className={`
+              ${menuOpen ? "flex" : "hidden"}
+              absolute top-full left-0 right-0 z-30
+              max-h-[calc(100dvh-120px)]
+              overflow-y-auto overscroll-contain
+              flex-col gap-1
+              bg-black border-t border-neutral-800
+              px-4 py-4 shadow-xl
+              md:static md:flex md:max-h-none
+              md:flex-row md:flex-wrap md:overflow-visible
+              md:border-t-0 md:py-3 md:shadow-none
+            `}
+          >
+            <NavLink to="/" end className={kelas}>
+              Beranda
+            </NavLink>
 
-          <NavLink to="/tambah" className={kelas}>
-            + Tambah Judul
-          </NavLink>
+            <NavLink to="/daftar" className={kelas}>
+              Watchlist
+            </NavLink>
 
-          <NavLink to="/progres" className={kelas}>
-            Progres Tontonan
-          </NavLink>
+            <NavLink to="/tambah" className={kelas}>
+              + Tambah Judul
+            </NavLink>
 
-          <NavLink to="/riwayat" className={kelas}>
-            Sudah Ditonton
-          </NavLink>
+            <NavLink to="/progres" className={kelas}>
+              Progres Tontonan
+            </NavLink>
 
-          <NavLink to="/rekomendasi" className={kelas}>
-            Cari Tontonan
-          </NavLink>
+            <NavLink to="/riwayat" className={kelas}>
+              Sudah Ditonton
+            </NavLink>
 
-          <NavLink to="/statistik" className={kelas}>
-            Statistik Saya
-          </NavLink>
+            <NavLink to="/rekomendasi" className={kelas}>
+              Cari Tontonan
+            </NavLink>
 
-          <NavLink to="/tentang" className={kelas}>
-            Cara Pakai
-          </NavLink>
-        </nav>
+            <NavLink to="/statistik" className={kelas}>
+              Statistik Saya
+            </NavLink>
+
+            <NavLink to="/tentang" className={kelas}>
+              Cara Pakai
+            </NavLink>
+          </nav>
+        </div>
 
         <TeksBerjalan tontonan={tontonan} />
       </div>

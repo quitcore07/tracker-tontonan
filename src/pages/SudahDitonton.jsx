@@ -7,200 +7,405 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   const [ketikan, setKetikan] = useState("");
   const [filter, setFilter] = useState("Semua");
 
-  const riwayat = tontonan.filter((t) => t.status === "Selesai");
+  // Mengambil semua tontonan yang sudah selesai.
+  const riwayat = tontonan.filter(
+    (t) => t.status === "Selesai"
+  );
+
+  // Filter kategori yang memiliki riwayat.
   const kategoriTampil = daftarKategori.filter(
     (k) =>
       (filter === "Semua" || filter === k) &&
       riwayat.some((t) => t.kategori === k)
   );
 
+  // Mengubah status menjadi sedang ditonton.
   function tontonLagi(id) {
     setTontonan(
       tontonan.map((t) =>
-        t.id === id ? { ...t, status: "Sedang ditonton" } : t
+        t.id === id
+          ? { ...t, status: "Sedang ditonton" }
+          : t
       )
     );
+
     setIdKonfirmasi(null);
   }
 
+  // Memberikan rating.
   function beriRating(id, nilai) {
     setTontonan(
-      tontonan.map((t) => (t.id === id ? { ...t, rating: nilai } : t))
+      tontonan.map((t) =>
+        t.id === id
+          ? { ...t, rating: nilai }
+          : t
+      )
     );
   }
 
+  // Menghapus satu judul.
   function hapus(id) {
-    setTontonan(tontonan.filter((t) => t.id !== id));
+    setTontonan(
+      tontonan.filter((t) => t.id !== id)
+    );
+
     setIdKonfirmasi(null);
   }
 
+  // Menghapus seluruh riwayat selesai.
   function hapusSemua() {
-    setTontonan(tontonan.filter((t) => t.status !== "Selesai"));
+    setTontonan(
+      tontonan.filter((t) => t.status !== "Selesai")
+    );
+
     setKonfirmasiSemua(false);
     setKetikan("");
   }
 
+  // Membatalkan penghapusan semua riwayat.
   function batalHapusSemua() {
     setKonfirmasiSemua(false);
     setKetikan("");
   }
 
+  const tombolMerah =
+    "rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700 active:scale-95";
+
+  const tombolAbu =
+    "rounded-full bg-neutral-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-700 active:scale-95";
+
   return (
-    <main className="max-w-3xl mx-auto px-6 py-10">
-      <h2 className="text-3xl font-black mb-2">Sudah Ditonton</h2>
-      <p className="text-neutral-400 mb-6">Daftar tontonan yang sudah selesai kamu tonton</p>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
 
-      {riwayat.length === 0 && <p className="text-neutral-500">Belum ada riwayat.</p>}
+      {/* Header */}
+      <div className="mb-8">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
+          Watch History
+        </p>
 
-      {riwayat.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-6">
-          {["Semua", ...daftarKategori].map((k) => (
-            <button
-              key={k}
-              onClick={() => setFilter(k)}
-              className={
-                filter === k
-                  ? "bg-red-600 px-3 py-1 rounded text-sm font-bold"
-                  : "bg-neutral-800 hover:bg-neutral-700 px-3 py-1 rounded text-sm text-neutral-300"
-              }
-            >
-              {k} (
-              {k === "Semua"
-                ? riwayat.length
-                : riwayat.filter((t) => t.kategori === k).length}
-              )
-            </button>
-          ))}
+        <h2 className="text-3xl font-black text-white sm:text-4xl">
+          Sudah Ditonton
+        </h2>
+
+        <p className="mt-2 text-sm text-neutral-400">
+          Daftar film dan serial yang sudah selesai kamu tonton.
+        </p>
+
+        {riwayat.length > 0 && (
+          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2">
+            <span className="text-lg">🎬</span>
+
+            <span className="text-sm font-semibold text-white">
+              {riwayat.length} judul selesai ditonton
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Kondisi riwayat kosong */}
+      {riwayat.length === 0 && (
+        <div className="rounded-3xl border border-neutral-800 bg-neutral-900 p-10 text-center">
+          <div className="mb-4 text-5xl">
+            🍿
+          </div>
+
+          <h3 className="text-lg font-bold text-white">
+            Belum ada riwayat tontonan
+          </h3>
+
+          <p className="mt-2 text-sm text-neutral-400">
+            Film atau serial yang sudah selesai akan muncul di sini.
+          </p>
         </div>
       )}
 
-      {riwayat.length > 0 && kategoriTampil.length === 0 && (
-        <p className="text-neutral-500">Belum ada judul di kategori ini.</p>
+      {/* Filter kategori */}
+      {riwayat.length > 0 && (
+        <div className="mb-8">
+          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">
+            Filter kategori
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {["Semua", ...daftarKategori].map((k) => {
+              const jumlah =
+                k === "Semua"
+                  ? riwayat.length
+                  : riwayat.filter(
+                      (t) => t.kategori === k
+                    ).length;
+
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter(k)}
+                  className={`rounded-full border px-4 py-2 text-xs font-semibold transition active:scale-95 ${
+                    filter === k
+                      ? "border-red-600 bg-red-600 text-white"
+                      : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-red-500 hover:text-white"
+                  }`}
+                >
+                  {k} ({jumlah})
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
-      {kategoriTampil.map((k) => (
-        <section key={k} className="mb-8">
-          <h3 className="text-lg font-bold text-red-500 mb-2">{k}</h3>
-          <ol className="bg-neutral-900 rounded-lg divide-y divide-neutral-800">
-            {riwayat
-              .filter((t) => t.kategori === k)
-              .map((t, nomor) => (
-                <li
+      {/* Daftar riwayat */}
+      {riwayat.length > 0 && kategoriTampil.length === 0 && (
+        <div className="rounded-2xl border border-neutral-800 bg-neutral-900 p-8 text-center">
+          <p className="text-sm text-neutral-400">
+            Belum ada judul di kategori ini.
+          </p>
+        </div>
+      )}
+
+      {kategoriTampil.map((k) => {
+        const daftarJudul = riwayat.filter(
+          (t) => t.kategori === k
+        );
+
+        return (
+          <section key={k} className="mb-10">
+
+            {/* Judul kategori */}
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-xl font-black text-white">
+                {k}
+              </h3>
+
+              <span className="rounded-full bg-neutral-800 px-3 py-1 text-xs font-semibold text-neutral-400">
+                {daftarJudul.length} judul
+              </span>
+            </div>
+
+            {/* Kartu tontonan */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+              {daftarJudul.map((t, nomor) => (
+                <article
                   key={t.id}
-                  className="p-4 flex flex-wrap items-center gap-4"
+                  className="group overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
                 >
-                  <span className="w-6 text-neutral-500">{nomor + 1}.</span>
-                  <div className="flex-1">
-                    <p className="font-bold">{t.judul}</p>
-                    <p className="text-sm text-neutral-400">
-                      {t.format === "Film"
-                        ? "Film • Part " + (t.part || 1)
-                        : "Serial • Season " + (t.season || 1) + " • Ep " + (t.episode || 0)}
-                    </p>
-                    <div className="flex items-center gap-1 mt-2">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          onClick={() => beriRating(t.id, n)}
-                          aria-label={"Beri rating " + n}
-                          className={
-                            n <= (t.rating || 0)
-                              ? "text-xl text-yellow-400"
-                              : "text-xl text-neutral-600 hover:text-yellow-400"
-                          }
-                        >
-                          ★
-                        </button>
-                      ))}
-                      <span className="ml-2 text-sm text-neutral-400">
-                        {t.rating > 0 ? t.rating + "/5" : "Belum dinilai"}
+                  <div className="flex gap-4 p-4">
+
+                    {/* Poster */}
+                    <div className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-2xl bg-neutral-800 sm:w-32">
+
+                      {t.poster ? (
+                        <img
+                          src={t.poster}
+                          alt={`Poster ${t.judul}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 px-2 text-center">
+                          <span className="text-3xl">
+                            🎬
+                          </span>
+
+                          <p className="text-[10px] text-neutral-500">
+                            Poster belum tersedia
+                          </p>
+                        </div>
+                      )}
+
+                      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/80 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur">
+                        {t.format || "Tontonan"}
                       </span>
+                    </div>
+
+                    {/* Informasi */}
+                    <div className="flex min-w-0 flex-1 flex-col">
+
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-green-500/10 px-2.5 py-1 text-[10px] font-bold text-green-400">
+                          Selesai
+                        </span>
+
+                        <span className="text-xs text-neutral-500">
+                          #{nomor + 1}
+                        </span>
+                      </div>
+
+                      <h4 className="break-words text-base font-black text-white sm:text-lg">
+                        {t.judul}
+                      </h4>
+
+                      <p className="mt-1 text-xs text-neutral-400">
+                        {t.format === "Film"
+                          ? "Film"
+                          : `Serial • Episode ${t.episode || 0}`}
+                      </p>
+
+                      {/* Rating */}
+                      <div className="mt-3">
+                        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                          Rating kamu
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() =>
+                                beriRating(t.id, n)
+                              }
+                              aria-label={`Beri rating ${n}`}
+                              className={`text-xl leading-none transition hover:scale-110 ${
+                                n <= (Number(t.rating) || 0)
+                                  ? "text-yellow-400"
+                                  : "text-neutral-700 hover:text-yellow-400"
+                              }`}
+                            >
+                              ★
+                            </button>
+                          ))}
+
+                          <span className="ml-1 text-xs text-neutral-400">
+                            {t.rating > 0
+                              ? `${t.rating}/5`
+                              : "Belum dinilai"}
+                          </span>
+                        </div>
+                      </div>
+
                     </div>
                   </div>
 
-                  {idKonfirmasi === t.id ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span>Yakin?</span>
-                      <button
-                        onClick={() => hapus(t.id)}
-                        className="bg-red-600 hover:bg-red-700 px-3 py-1 rounded font-semibold"
-                      >
-                        Ya
-                      </button>
-                      <button
-                        onClick={() => setIdKonfirmasi(null)}
-                        className="bg-neutral-700 hover:bg-neutral-600 px-3 py-1 rounded"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-4 text-sm">
-                      <button
-                        onClick={() => tontonLagi(t.id)}
-                        className="bg-red-600 hover:bg-red-700 px-3 py-1 rounded font-semibold"
-                      >
-                        Tonton Lagi
-                      </button>
-                      <button
-                        onClick={() => setIdKonfirmasi(t.id)}
-                        className="text-red-500 hover:text-red-400"
-                      >
-                        Hapus
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-          </ol>
-        </section>
-      ))}
+                  {/* Tombol aksi */}
+                  <div className="flex flex-wrap items-center gap-2 border-t border-neutral-800 px-4 py-3">
 
+                    {idKonfirmasi === t.id ? (
+                      <>
+                        <span className="mr-auto text-xs font-semibold text-neutral-300">
+                          Yakin hapus?
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => hapus(t.id)}
+                          className={tombolMerah}
+                        >
+                          Ya, hapus
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIdKonfirmasi(null)}
+                          className={tombolAbu}
+                        >
+                          Batal
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => tontonLagi(t.id)}
+                          className={tombolMerah}
+                        >
+                          Tonton Lagi
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIdKonfirmasi(t.id)}
+                          className="rounded-full border border-red-500/40 px-4 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95"
+                        >
+                          Hapus
+                        </button>
+                      </>
+                    )}
+
+                  </div>
+                </article>
+              ))}
+
+            </div>
+          </section>
+        );
+      })}
+
+      {/* Hapus seluruh riwayat */}
       {riwayat.length > 0 && (
-        <div className="mt-16 pt-6 border-t border-neutral-800">
+        <div className="mt-12 border-t border-neutral-800 pt-6">
+
           {konfirmasiSemua ? (
-            <div className="border border-red-600 rounded-lg p-4">
-              <p className="font-bold text-red-500 mb-1">Peringatan</p>
-              <p className="text-sm text-neutral-300 mb-3">
-                {riwayat.length} judul akan dihapus permanen dan tidak bisa dibatalkan.
-                Ketik <span className="font-bold text-white">HAPUS</span> untuk melanjutkan.
-              </p>
+            <div className="rounded-3xl border border-red-500/40 bg-neutral-900 p-5 sm:p-6">
+
+              <div className="mb-4">
+                <p className="font-black text-red-500">
+                  Peringatan Penghapusan
+                </p>
+
+                <p className="mt-2 text-sm leading-relaxed text-neutral-300">
+                  Sebanyak {riwayat.length} judul akan dihapus
+                  permanen dari daftar tontonan kamu dan tidak
+                  bisa dibatalkan.
+                </p>
+
+                <p className="mt-2 text-sm text-neutral-400">
+                  Ketik{" "}
+                  <span className="font-black text-white">
+                    HAPUS
+                  </span>{" "}
+                  untuk melanjutkan.
+                </p>
+              </div>
+
               <input
+                type="text"
                 value={ketikan}
                 onChange={(e) => setKetikan(e.target.value)}
                 placeholder="Ketik HAPUS"
-                className="bg-neutral-900 border border-neutral-700 rounded px-3 py-2 mb-3 w-full"
+                className="mb-4 w-full rounded-full border border-neutral-700 bg-neutral-950 px-5 py-3 text-sm text-white outline-none transition placeholder:text-neutral-600 focus:border-red-500"
               />
-              <div className="flex gap-2">
+
+              <div className="flex flex-wrap gap-2">
+
                 <button
+                  type="button"
                   onClick={hapusSemua}
                   disabled={ketikan !== "HAPUS"}
-                  className={
+                  className={`rounded-full px-5 py-2.5 text-sm font-bold transition active:scale-95 ${
                     ketikan === "HAPUS"
-                      ? "bg-red-600 hover:bg-red-700 px-4 py-2 rounded font-semibold"
-                      : "bg-neutral-800 text-neutral-500 px-4 py-2 rounded cursor-not-allowed"
-                  }
+                      ? "bg-red-600 text-white hover:bg-red-700"
+                      : "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                  }`}
                 >
                   Hapus semua riwayat
                 </button>
+
                 <button
+                  type="button"
                   onClick={batalHapusSemua}
-                  className="bg-neutral-700 hover:bg-neutral-600 px-4 py-2 rounded"
+                  className={tombolAbu}
                 >
                   Batal
                 </button>
+
               </div>
             </div>
           ) : (
             <button
+              type="button"
               onClick={() => setKonfirmasiSemua(true)}
-              className="text-xs text-neutral-500 hover:text-neutral-300"
+              className="rounded-full border border-neutral-800 px-5 py-2.5 text-xs font-semibold text-neutral-500 transition hover:border-red-500/50 hover:text-red-400"
             >
-              Hapus semua riwayat...
+              Hapus semua riwayat
             </button>
           )}
+
         </div>
       )}
+
     </main>
   );
 }
