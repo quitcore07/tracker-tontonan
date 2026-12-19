@@ -1,4 +1,4 @@
-export const daftarKategori = ["Eropa", "Asia", "Anime", "Kartun", "Donghua"];
+export const daftarKategori = ["Eropa", "Asia", "Anime", "Animasi", "Donghua"];
 export const daftarStatus = ["Mau ditonton", "Sedang ditonton", "Selesai"];
 export const daftarFormat = ["Serial", "Film"];
 

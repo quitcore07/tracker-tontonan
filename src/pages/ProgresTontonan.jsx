@@ -55,7 +55,7 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
           </h3>
 
           <p className="mt-2 text-sm text-neutral-400">
-            Tambahkan film atau serial melalui menu Tambah Judul.
+            Tambahkan film atau serial melalui menu Catat Tontonan.
           </p>
         </div>
       )}
@@ -65,6 +65,10 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
         {tontonan.map((t) => {
           const format = t.format || "Serial";
           const episode = Math.max(Number(t.episode) || 0, 0);
+
+          // Batas episode dari TMDB (0 = tidak diketahui).
+          const maks = Number(t.totalEpisode) || 0;
+          const mencapaiBatas = maks > 0 && episode >= maks;
 
           const terkunci =
             format === "Serial" && episode < 1;
@@ -136,6 +140,11 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
 
                         <p className="mt-1 text-2xl font-black text-red-500">
                           Episode {episode}
+                          {maks > 0 && (
+                            <span className="ml-2 text-sm font-medium text-neutral-500">
+                              dari {maks}
+                            </span>
+                          )}
                         </p>
                       </>
                     ) : (
@@ -171,12 +180,16 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                           <>
                             <button
                               type="button"
+                              disabled={mencapaiBatas}
                               onClick={() =>
                                 ubah(t.id, {
-                                  episode: episode + 1,
+                                  episode:
+                                    maks > 0
+                                      ? Math.min(episode + 1, maks)
+                                      : episode + 1,
                                 })
                               }
-                              className={tombolMerah}
+                              className={`${tombolMerah} disabled:cursor-not-allowed disabled:opacity-40`}
                             >
                               + Episode
                             </button>

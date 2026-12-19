@@ -6,12 +6,17 @@ export default function Tentang() {
       <h3 className="text-xl font-bold mb-2 text-red-500">Apa ini?</h3>
       <p className="text-neutral-300 mb-6">
         Tracker Tontonan adalah website watchlist pribadi untuk mencatat film,
-        series, anime, dan kartun yang ingin, sedang, atau sudah kamu tonton.
+        series, anime, dan animasi yang ingin, sedang, atau sudah kamu tonton.
       </p>
 
       <h3 className="text-xl font-bold mb-2 text-red-500">Cara pakai</h3>
       <ol className="list-decimal list-inside text-neutral-300 mb-6 space-y-1">
-        <li>Tambahkan judul baru lewat menu + Tambah Judul.</li>
+        <li>Cari ide tontonan baru di menu Rekomendasi.</li>
+        <li>
+          Catat judulnya lewat menu + Catat Tontonan. Pilih statusnya: Mau
+          ditonton masuk ke Watchlist, Sedang ditonton masuk ke Progres
+          Tontonan, dan Selesai masuk ke Sudah Ditonton.
+        </li>
         <li>Pantau tontonanmu di Watchlist dan catat posisi terakhir di Progres Tontonan.</li>
         <li>Lihat ringkasan angkanya di Statistik Saya.</li>
       </ol>

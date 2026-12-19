@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import {
   daftarKategori,
@@ -44,7 +43,7 @@ function tentukanKategori(item, detail) {
   }
 
   if (genre.includes(16)) {
-    return "Kartun";
+    return "Animasi";
   }
 
   if (negara.some((n) => negaraAsia.includes(n))) {
@@ -67,6 +66,7 @@ export default function Tambah({ tontonan, setTontonan }) {
   const [kategori, setKategori] = useState(daftarKategori[0]);
   const [format, setFormat] = useState(daftarFormat[0]);
   const [episode, setEpisode] = useState(0);
+  const [totalEpisode, setTotalEpisode] = useState(0); // batas dari TMDB
   const [status, setStatus] = useState(daftarStatus[0]);
   const [catatan, setCatatan] = useState("");
 
@@ -146,6 +146,7 @@ export default function Tambah({ tontonan, setTontonan }) {
     setJudulDipilih(true);
     setHasilCari([]);
     setEpisode(0);
+    setTotalEpisode(0);
     setErrorCari("");
 
     try {
@@ -160,6 +161,18 @@ export default function Tambah({ tontonan, setTontonan }) {
       const detail = await response.json();
 
       setKategori(tentukanKategori(item, detail));
+
+      // Batas episode mengikuti data TMDB (khusus serial).
+      const total =
+        jenis === "tv" ? Number(detail.number_of_episodes) || 0 : 0;
+
+      setTotalEpisode(total);
+
+      // Jika sudah terlanjur mengetik angka, sesuaikan dengan batas.
+      setEpisode((sebelumnya) => {
+        const angka = Number(sebelumnya) || 0;
+        return total > 0 ? Math.min(angka, total) : angka;
+      });
     } catch {
       setKategori(tentukanKategori(item, item));
     }
@@ -175,8 +188,29 @@ export default function Tambah({ tontonan, setTontonan }) {
     setKategori(daftarKategori[0]);
     setFormat(daftarFormat[0]);
     setEpisode(0);
+    setTotalEpisode(0);
     setStatus(daftarStatus[0]);
     setErrorCari("");
+  }
+
+  // Membatasi episode: tidak boleh minus dan tidak boleh melebihi
+  // total episode dari TMDB (jika datanya ada).
+  function batasiEpisode(nilai) {
+    const angka = Math.max(Math.floor(Number(nilai) || 0), 0);
+    return totalEpisode > 0 ? Math.min(angka, totalEpisode) : angka;
+  }
+
+  // Dipakai saat episode diketik langsung.
+  function ketikEpisode(teks) {
+    const angka = teks.replace(/\D/g, "");
+
+    // Boleh dikosongkan sementara saat mengetik.
+    if (angka === "") {
+      setEpisode("");
+      return;
+    }
+
+    setEpisode(batasiEpisode(angka));
   }
 
   const belumNonton =
@@ -186,6 +220,9 @@ export default function Tambah({ tontonan, setTontonan }) {
     belumNonton && status === "Selesai"
       ? daftarStatus[0]
       : status;
+
+  const mencapaiBatas =
+    totalEpisode > 0 && Number(episode) >= totalEpisode;
 
   function simpan() {
     if (!judul.trim()) return;
@@ -203,7 +240,8 @@ export default function Tambah({ tontonan, setTontonan }) {
       kategori: kategori,
       format: format,
       status: statusDipakai,
-      episode: format === "Serial" ? Math.max(Number(episode), 0) : 0,
+      episode: format === "Serial" ? batasiEpisode(episode) : 0,
+      totalEpisode: format === "Serial" ? totalEpisode : 0,
       rating: 0,
       tanggal: "",
       catatan: catatan,
@@ -217,6 +255,7 @@ export default function Tambah({ tontonan, setTontonan }) {
     setKategori(daftarKategori[0]);
     setFormat(daftarFormat[0]);
     setEpisode(0);
+    setTotalEpisode(0);
     setStatus(daftarStatus[0]);
     setCatatan("");
     setPoster("");
@@ -229,11 +268,11 @@ export default function Tambah({ tontonan, setTontonan }) {
   return (
     <main className="max-w-xl mx-auto px-6 py-10">
       <h2 className="text-3xl font-black mb-2">
-        Tambah Judul
+        Catat Tontonan
       </h2>
 
       <p className="mb-6 text-sm text-neutral-400">
-        Tambahkan film atau serial yang ingin kamu tonton.
+        Catat film atau serial yang ingin, sedang, atau sudah kamu tonton.
       </p>
 
       <div className="flex flex-col gap-5">
@@ -338,6 +377,9 @@ export default function Tambah({ tontonan, setTontonan }) {
 
               <p className="mt-1 text-sm text-neutral-400">
                 {format} • {kategori}
+                {format === "Serial" && totalEpisode > 0
+                  ? ` • ${totalEpisode} episode`
+                  : ""}
               </p>
             </div>
 
@@ -408,26 +450,44 @@ export default function Tambah({ tontonan, setTontonan }) {
               </button>
 
               <div className="flex-1 text-center">
-                <p className="text-2xl font-black text-white">
-                  {episode}
-                </p>
+                {/* Episode bisa diketik langsung */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={episode}
+                  onChange={(e) => ketikEpisode(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => {
+                    if (episode === "") setEpisode(0);
+                  }}
+                  aria-label="Jumlah episode yang sudah ditonton"
+                  className="w-24 border-0 bg-transparent p-0 text-center text-2xl font-black text-white outline-none"
+                />
+
                 <p className="text-xs text-neutral-500">
-                  Episode
+                  {totalEpisode > 0
+                    ? `dari ${totalEpisode} episode`
+                    : "Episode"}
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => setEpisode(Number(episode) + 1)}
+                onClick={() =>
+                  setEpisode(batasiEpisode(Number(episode) + 1))
+                }
+                disabled={mencapaiBatas}
                 aria-label="Tambah episode"
-                className={tombolKecil}
+                className={`${tombolKecil} disabled:cursor-not-allowed disabled:opacity-30`}
               >
                 +
               </button>
             </div>
 
             <p className="text-xs text-neutral-500">
-              Masukkan jumlah episode yang sudah kamu tonton.
+              {totalEpisode > 0
+                ? `Ketik langsung atau pakai tombol. Maksimal ${totalEpisode} episode sesuai data TMDB.`
+                : "Masukkan jumlah episode yang sudah kamu tonton. Kamu bisa mengetiknya langsung."}
             </p>
           </div>
         )}

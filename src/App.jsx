@@ -1,9 +1,9 @@
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, NavLink, useLocation } from "react-router";
 
 import Header from "./layouts/Header";
 import Footer from "./layouts/Footer";
+import SplashScreen from "./layouts/SplashScreen";
 
 import Beranda from "./pages/Beranda";
 import Watchlist from "./pages/Watchlist";
@@ -18,7 +18,12 @@ import { dataAwal } from "./data/tontonan";
 
 function ambilData() {
   const simpanan = localStorage.getItem("tontonan");
-  return simpanan ? JSON.parse(simpanan) : dataAwal;
+  const data = simpanan ? JSON.parse(simpanan) : dataAwal;
+
+  // Mengganti kategori lama "Kartun" menjadi "Animasi".
+  return data.map((t) =>
+    t.kategori === "Kartun" ? { ...t, kategori: "Animasi" } : t
+  );
 }
 
 function TeksBerjalan({ tontonan }) {
@@ -46,8 +51,11 @@ function TeksBerjalan({ tontonan }) {
 export default function App() {
   const [tontonan, setTontonan] = useState(ambilData);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [splash, setSplash] = useState(true);
 
   const lokasi = useLocation();
+
+  const selesaiSplash = useCallback(() => setSplash(false), []);
 
   useEffect(() => {
     localStorage.setItem("tontonan", JSON.stringify(tontonan));
@@ -85,6 +93,10 @@ export default function App() {
 
   return (
     <div className="latar min-h-screen flex flex-col text-white">
+      {splash && (
+        <SplashScreen tontonan={tontonan} onSelesai={selesaiSplash} />
+      )}
+
       <div className="sticky top-0 z-20 bg-black border-b border-red-800">
 
         <div className="relative">
@@ -111,12 +123,16 @@ export default function App() {
               Beranda
             </NavLink>
 
-            <NavLink to="/daftar" className={kelas}>
-              Watchlist
+            <NavLink to="/rekomendasi" className={kelas}>
+              Rekomendasi
             </NavLink>
 
             <NavLink to="/tambah" className={kelas}>
-              + Tambah Judul
+              + Catat Tontonan
+            </NavLink>
+
+            <NavLink to="/daftar" className={kelas}>
+              Watchlist
             </NavLink>
 
             <NavLink to="/progres" className={kelas}>
@@ -125,10 +141,6 @@ export default function App() {
 
             <NavLink to="/riwayat" className={kelas}>
               Sudah Ditonton
-            </NavLink>
-
-            <NavLink to="/rekomendasi" className={kelas}>
-              Cari Tontonan
             </NavLink>
 
             <NavLink to="/statistik" className={kelas}>
@@ -152,9 +164,14 @@ export default function App() {
           />
 
           <Route
-            path="/daftar"
+            path="/rekomendasi"
+            element={<CariTontonan />}
+          />
+
+          <Route
+            path="/tambah"
             element={
-              <Watchlist
+              <TambahJudul
                 tontonan={tontonan}
                 setTontonan={setTontonan}
               />
@@ -162,9 +179,9 @@ export default function App() {
           />
 
           <Route
-            path="/tambah"
+            path="/daftar"
             element={
-              <TambahJudul
+              <Watchlist
                 tontonan={tontonan}
                 setTontonan={setTontonan}
               />
@@ -189,11 +206,6 @@ export default function App() {
                 setTontonan={setTontonan}
               />
             }
-          />
-
-          <Route
-            path="/rekomendasi"
-            element={<CariTontonan />}
           />
 
           <Route
