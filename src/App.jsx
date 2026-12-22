@@ -4,6 +4,7 @@ import { Routes, Route, NavLink, useLocation } from "react-router";
 import Header from "./layouts/Header";
 import Footer from "./layouts/Footer";
 import SplashScreen from "./layouts/SplashScreen";
+import AmbientSound from "./components/AmbientSound";
 
 import Beranda from "./pages/Beranda";
 import Watchlist from "./pages/Watchlist";
@@ -221,6 +222,8 @@ export default function App() {
       </div>
 
       <Footer />
+
+      <AmbientSound />
     </div>
   );
 }
