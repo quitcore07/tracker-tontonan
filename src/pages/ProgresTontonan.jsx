@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+
 export default function ProgresEpisode({ tontonan, setTontonan }) {
   function ubah(id, dataBaru) {
     setTontonan(
@@ -69,6 +72,7 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
           // Batas episode dari TMDB (0 = tidak diketahui).
           const maks = Number(t.totalEpisode) || 0;
           const mencapaiBatas = maks > 0 && episode >= maks;
+          const persen = maks > 0 ? Math.min((episode / maks) * 100, 100) : 0;
 
           const terkunci =
             format === "Serial" && episode < 1;
@@ -101,28 +105,31 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                     </div>
                   )}
 
-                  <span className="absolute left-2 top-2 rounded-full bg-black/80 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
+                  <Badge className="absolute left-2 top-2 bg-black/80 text-white backdrop-blur">
                     {format}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Informasi dan kontrol */}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="mb-4">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-neutral-800 px-3 py-1 text-xs font-medium text-neutral-300">
+                      <Badge
+                        variant="secondary"
+                        className="bg-neutral-800 text-neutral-300"
+                      >
                         {t.kategori || "Lainnya"}
-                      </span>
+                      </Badge>
 
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      <Badge
+                        className={
                           selesai
                             ? "bg-green-500/10 text-green-400"
                             : "bg-red-500/10 text-red-400"
-                        }`}
+                        }
                       >
                         {t.status || "Belum ditonton"}
-                      </span>
+                      </Badge>
                     </div>
 
                     <h3 className="break-words text-xl font-black text-white sm:text-2xl">
@@ -146,6 +153,17 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                             </span>
                           )}
                         </p>
+
+                        {/* Bar progres (jika total episode diketahui) */}
+                        {maks > 0 && (
+                          <div className="mt-3">
+                            <Progress value={persen} />
+
+                            <p className="mt-1.5 text-xs text-neutral-500">
+                              {Math.round(persen)}% selesai
+                            </p>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>

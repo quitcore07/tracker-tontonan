@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   daftarKategori,
   daftarStatus,
@@ -77,8 +78,6 @@ export default function Tambah({ tontonan, setTontonan }) {
   const [poster, setPoster] = useState("");
   const [tmdbId, setTmdbId] = useState(null);
   const [judulDipilih, setJudulDipilih] = useState(false);
-
-  const [berhasil, setBerhasil] = useState(false);
 
   // Mencari judul melalui TMDB.
   useEffect(() => {
@@ -262,7 +261,10 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTmdbId(null);
     setJudulDipilih(false);
     setHasilCari([]);
-    setBerhasil(true);
+
+    toast.success("Tontonan berhasil ditambahkan", {
+      description: itemBaru.judul,
+    });
   }
 
   return (
@@ -282,10 +284,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           <input
             value={judul}
             readOnly={judulDipilih}
-            onChange={(e) => {
-              setJudul(e.target.value);
-              setBerhasil(false);
-            }}
+            onChange={(e) => setJudul(e.target.value)}
             placeholder="Cari judul film atau serial..."
             className={gaya}
           />
@@ -537,12 +536,6 @@ export default function Tambah({ tontonan, setTontonan }) {
         >
           Simpan Tontonan
         </button>
-
-        {berhasil && (
-          <p className="text-center text-sm text-green-400">
-            Tontonan berhasil ditambahkan.
-          </p>
-        )}
       </div>
     </main>
   );

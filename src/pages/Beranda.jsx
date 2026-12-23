@@ -1,89 +1,48 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router";
 import { daftarStatus } from "../data/tontonan";
 
 const KEY = import.meta.env.VITE_TMDB_KEY;
-const KUNCI_CACHE = "cache-gambar-tmdb";
 
 const URL_BACKDROP = "https://image.tmdb.org/t/p/w1280";
 const URL_POSTER = "https://image.tmdb.org/t/p/w500";
 
-function bacaCache() {
-  try {
-    return JSON.parse(localStorage.getItem(KUNCI_CACHE)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function simpanCache(data) {
-  try {
-    localStorage.setItem(KUNCI_CACHE, JSON.stringify(data));
-  } catch {
-    // Abaikan jika penyimpanan penuh atau diblokir.
-  }
-}
-
-function jenisTmdb(t) {
-  return t.format === "Film" ? "movie" : "tv";
-}
-
-// Kunci unik untuk menyimpan gambar setiap judul.
-function kunciGambar(t) {
-  return t.tmdbId
-    ? `${jenisTmdb(t)}-${t.tmdbId}`
-    : `${jenisTmdb(t)}-judul-${(t.judul || "").toLowerCase().trim()}`;
-}
-
-function buatHasil(data) {
-  return {
-    backdrop: data.backdrop_path ? URL_BACKDROP + data.backdrop_path : "",
-    poster: data.poster_path ? URL_POSTER + data.poster_path : "",
-  };
-}
-
-// Mengambil backdrop dan poster dari TMDB.
-// Tidak bergantung pada apakah poster sudah tersimpan di data akun.
+// Mengambil backdrop dan poster dari TMDB untuk satu judul.
 async function cariGambar(t) {
   if (!KEY) return null;
 
-  const jenis = jenisTmdb(t);
+  const jenis = t.format === "Film" ? "movie" : "tv";
 
   try {
-    // 1. Lewat ID TMDB jika ada.
+    let data = null;
+
+    // Jika punya ID TMDB, ambil langsung. Jika tidak, cari lewat judul.
     if (t.tmdbId) {
       const response = await fetch(
         `https://api.themoviedb.org/3/${jenis}/${t.tmdbId}?api_key=${KEY}`
       );
-
+      if (response.ok) data = await response.json();
+    } else {
+      const response = await fetch(
+        `https://api.themoviedb.org/3/search/${jenis}?api_key=${KEY}&query=${encodeURIComponent(
+          t.judul
+        )}`
+      );
       if (response.ok) {
-        const hasil = buatHasil(await response.json());
-
-        if (hasil.backdrop || hasil.poster) return hasil;
+        const json = await response.json();
+        data = (json.results || [])[0];
       }
     }
 
-    // 2. Jika tidak ada ID, cari berdasarkan judul.
-    const response = await fetch(
-      `https://api.themoviedb.org/3/search/${jenis}?api_key=${KEY}&query=${encodeURIComponent(
-        t.judul
-      )}`
-    );
+    if (!data) return null;
 
-    if (response.ok) {
-      const json = await response.json();
-
-      const cocok = (json.results || []).find(
-        (r) => r.backdrop_path || r.poster_path
-      );
-
-      if (cocok) return buatHasil(cocok);
-    }
+    return {
+      backdrop: data.backdrop_path ? URL_BACKDROP + data.backdrop_path : "",
+      poster: data.poster_path ? URL_POSTER + data.poster_path : "",
+    };
   } catch {
-    // Gagal mengambil, pakai gambar cadangan.
+    return null;
   }
-
-  return null;
 }
 
 const gaya = `
@@ -110,13 +69,12 @@ const gaya = `
 
 export default function Beranda({ tontonan }) {
   const [indeks, setIndeks] = useState(0);
-  const [gambar, setGambar] = useState(bacaCache);
-  const sudahDicoba = useRef(new Set());
+  const [gambar, setGambar] = useState({}); // gambar per id tontonan
 
   const jumlah = tontonan.length;
   const pilihan = jumlah > 0 ? tontonan[indeks % jumlah] : null;
 
-  // Pindah otomatis tiap 5 detik.
+  // Pindah ke tontonan berikutnya tiap 5 detik.
   useEffect(() => {
     if (jumlah < 2) return;
 
@@ -127,45 +85,24 @@ export default function Beranda({ tontonan }) {
     return () => clearTimeout(waktu);
   }, [indeks, jumlah]);
 
-  // Mengambil backdrop dan poster dari TMDB untuk judul yang belum punya.
+  // Mengambil gambar dari TMDB untuk judul yang sedang tampil.
   useEffect(() => {
+    if (!pilihan || gambar[pilihan.id]) return;
+
     let aktif = true;
-    const cache = bacaCache();
 
-    const belum = tontonan.filter((t) => {
-      const kunci = kunciGambar(t);
-      return !cache[kunci] && !sudahDicoba.current.has(kunci);
+    cariGambar(pilihan).then((hasil) => {
+      if (aktif && hasil) {
+        setGambar((lama) => ({ ...lama, [pilihan.id]: hasil }));
+      }
     });
-
-    if (belum.length === 0) return;
-
-    async function muat() {
-      const hasil = await Promise.all(
-        belum.map(async (t) => [kunciGambar(t), await cariGambar(t)])
-      );
-
-      if (!aktif) return;
-
-      const baru = { ...bacaCache() };
-
-      hasil.forEach(([kunci, data]) => {
-        sudahDicoba.current.add(kunci);
-        if (data) baru[kunci] = data;
-      });
-
-      simpanCache(baru);
-      setGambar(baru);
-    }
-
-    muat();
 
     return () => {
       aktif = false;
     };
-  }, [tontonan]);
+  }, [pilihan]);
 
-  // Gambar untuk judul yang sedang tampil.
-  const dataGambar = pilihan ? gambar[kunciGambar(pilihan)] : null;
+  const dataGambar = pilihan ? gambar[pilihan.id] : null;
 
   const urlLatar = dataGambar?.backdrop || "";
   const urlPoster = pilihan ? pilihan.poster || dataGambar?.poster || "" : "";
@@ -176,7 +113,7 @@ export default function Beranda({ tontonan }) {
 
       {/* HERO */}
       <section className="mb-10 text-center">
-        <h2 className="text-3xl font-black text-white before:content-none after:content-none sm:text-5xl">
+        <h2 className="judul-banner text-3xl font-black text-white sm:text-5xl">
           Semua tontonanmu,{" "}
           <span className="text-red-500">satu tempat.</span>
         </h2>

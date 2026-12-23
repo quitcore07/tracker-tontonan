@@ -5,6 +5,7 @@ import Header from "./layouts/Header";
 import Footer from "./layouts/Footer";
 import SplashScreen from "./layouts/SplashScreen";
 import AmbientSound from "./components/AmbientSound";
+import { Toaster } from "@/components/ui/sonner";
 
 import Beranda from "./pages/Beranda";
 import Watchlist from "./pages/Watchlist";
@@ -97,6 +98,9 @@ export default function App() {
       {splash && (
         <SplashScreen tontonan={tontonan} onSelesai={selesaiSplash} />
       )}
+
+      {/* Notifikasi (toast) */}
+      <Toaster theme="dark" position="top-center" />
 
       <div className="sticky top-0 z-20 bg-black border-b border-red-800">
 
