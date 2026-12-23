@@ -18,14 +18,49 @@ import CaraPakai from "./pages/CaraPakai";
 
 import { dataAwal } from "./data/tontonan";
 
+// Menghasilkan tanggal hari ini dalam format YYYY-MM-DD.
+function tanggalHariIni() {
+  const sekarang = new Date();
+  const tahun = sekarang.getFullYear();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+
+  return `${tahun}-${bulan}-${hari}`;
+}
+
+// Migrasi data lama agar memiliki tanggalInput dan riwayatTonton.
 function ambilData() {
   const simpanan = localStorage.getItem("tontonan");
   const data = simpanan ? JSON.parse(simpanan) : dataAwal;
+  const hariIni = tanggalHariIni();
 
-  // Mengganti kategori lama "Kartun" menjadi "Animasi".
-  return data.map((t) =>
-    t.kategori === "Kartun" ? { ...t, kategori: "Animasi" } : t
-  );
+  return data.map((t) => {
+    const tanggalLama = t.tanggal || "";
+
+    // Mengambil riwayat lama jika sudah tersedia.
+    let riwayatTonton = Array.isArray(t.riwayatTonton)
+      ? t.riwayatTonton.filter(Boolean)
+      : [];
+
+    // Data lama yang sudah selesai mendapatkan satu riwayat.
+    if (t.status === "Selesai" && riwayatTonton.length === 0) {
+      riwayatTonton = [tanggalLama || hariIni];
+    }
+
+    return {
+      ...t,
+
+      // Mempertahankan kategori baru.
+      kategori:
+        t.kategori === "Kartun" ? "Animasi" : t.kategori,
+
+      // Tanggal pencatatan.
+      tanggalInput: t.tanggalInput || tanggalLama || hariIni,
+
+      // Riwayat seluruh tanggal selesai menonton.
+      riwayatTonton,
+    };
+  });
 }
 
 function TeksBerjalan({ tontonan }) {
@@ -59,6 +94,7 @@ export default function App() {
 
   const selesaiSplash = useCallback(() => setSplash(false), []);
 
+  // Menyimpan data setiap kali tontonan berubah.
   useEffect(() => {
     localStorage.setItem("tontonan", JSON.stringify(tontonan));
   }, [tontonan]);
@@ -99,11 +135,9 @@ export default function App() {
         <SplashScreen tontonan={tontonan} onSelesai={selesaiSplash} />
       )}
 
-      {/* Notifikasi (toast) */}
       <Toaster theme="dark" position="top-center" />
 
       <div className="sticky top-0 z-20 bg-black border-b border-red-800">
-
         <div className="relative">
           <Header
             menuOpen={menuOpen}

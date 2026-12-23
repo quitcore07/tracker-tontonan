@@ -24,6 +24,121 @@ const negaraEropa = [
   "SE", "NO", "DK", "FI", "PL", "RU", "IE", "AT"
 ];
 
+function tanggalHariIni() {
+  const sekarang = new Date();
+  const tahun = sekarang.getFullYear();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+
+  return `${tahun}-${bulan}-${hari}`;
+}
+
+function tanggalValid(tanggal, tanggalRilis = "") {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false;
+
+  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
+  const objekTanggal = new Date(tahun, bulan - 1, hari);
+
+  const valid =
+    objekTanggal.getFullYear() === tahun &&
+    objekTanggal.getMonth() === bulan - 1 &&
+    objekTanggal.getDate() === hari;
+
+  if (!valid) return false;
+  if (tanggal > tanggalHariIni()) return false;
+  if (tanggalRilis && tanggal < tanggalRilis) return false;
+
+  return true;
+}
+
+function formatTanggal(tanggal) {
+  if (!tanggal) return "-";
+
+  return new Date(tanggal + "T12:00:00").toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+// Input tanggal manual: pengguna memilih sendiri bagian yang ingin diedit.
+function InputTanggal({ value, onChange }) {
+  const bagian = (value || "").split("-");
+  const [tahun, setTahun] = useState(bagian[0] || "");
+  const [bulan, setBulan] = useState(bagian[1] || "");
+  const [hari, setHari] = useState(bagian[2] || "");
+
+  function kirimTanggal(h, b, t) {
+    if (h.length === 2 && b.length === 2 && t.length === 4) {
+      onChange(`${t}-${b}-${h}`);
+    } else {
+      onChange("");
+    }
+  }
+
+  function ubahHari(nilai) {
+    const angka = nilai.replace(/\D/g, "").slice(0, 2);
+    setHari(angka);
+    kirimTanggal(angka, bulan, tahun);
+  }
+
+  function ubahBulan(nilai) {
+    const angka = nilai.replace(/\D/g, "").slice(0, 2);
+    setBulan(angka);
+    kirimTanggal(hari, angka, tahun);
+  }
+
+  function ubahTahun(nilai) {
+    const angka = nilai.replace(/\D/g, "").slice(0, 4);
+    setTahun(angka);
+    kirimTanggal(hari, bulan, angka);
+  }
+
+  const gayaBagian =
+    "min-w-0 w-full rounded-xl border border-neutral-700 bg-neutral-900 px-2 py-3 text-center text-white outline-none placeholder:text-neutral-600 focus:border-red-500";
+
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        value={hari}
+        onChange={(e) => ubahHari(e.target.value)}
+        placeholder="Tanggal"
+        aria-label="Tanggal"
+        className={`${gayaBagian} flex-[1.2]`}
+      />
+
+      <span className="text-neutral-600">/</span>
+
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        value={bulan}
+        onChange={(e) => ubahBulan(e.target.value)}
+        placeholder="Bulan"
+        aria-label="Bulan"
+        className={`${gayaBagian} flex-[1.2]`}
+      />
+
+      <span className="text-neutral-600">/</span>
+
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={4}
+        value={tahun}
+        onChange={(e) => ubahTahun(e.target.value)}
+        placeholder="Tahun"
+        aria-label="Tahun"
+        className={`${gayaBagian} flex-[1.6]`}
+      />
+    </div>
+  );
+}
+
 // Menentukan kategori berdasarkan informasi TMDB.
 function tentukanKategori(item, detail) {
   const bahasa = item.original_language;
@@ -35,25 +150,12 @@ function tentukanKategori(item, detail) {
     item.origin_country ||
     [];
 
-  if (genre.includes(16) && bahasa === "ja") {
-    return "Anime";
-  }
+  if (genre.includes(16) && bahasa === "ja") return "Anime";
+  if (genre.includes(16) && bahasa === "zh") return "Donghua";
+  if (genre.includes(16)) return "Animasi";
 
-  if (genre.includes(16) && bahasa === "zh") {
-    return "Donghua";
-  }
-
-  if (genre.includes(16)) {
-    return "Animasi";
-  }
-
-  if (negara.some((n) => negaraAsia.includes(n))) {
-    return "Asia";
-  }
-
-  if (negara.some((n) => negaraEropa.includes(n))) {
-    return "Eropa";
-  }
+  if (negara.some((n) => negaraAsia.includes(n))) return "Asia";
+  if (negara.some((n) => negaraEropa.includes(n))) return "Eropa";
 
   if (["ja", "ko", "zh", "th", "id", "hi"].includes(bahasa)) {
     return "Asia";
@@ -63,13 +165,18 @@ function tentukanKategori(item, detail) {
 }
 
 export default function Tambah({ tontonan, setTontonan }) {
+  const hariIni = tanggalHariIni();
+
   const [judul, setJudul] = useState("");
   const [kategori, setKategori] = useState(daftarKategori[0]);
   const [format, setFormat] = useState(daftarFormat[0]);
   const [episode, setEpisode] = useState(0);
-  const [totalEpisode, setTotalEpisode] = useState(0); // batas dari TMDB
+  const [totalEpisode, setTotalEpisode] = useState(0);
   const [status, setStatus] = useState(daftarStatus[0]);
   const [catatan, setCatatan] = useState("");
+
+  const [tanggalSelesai, setTanggalSelesai] = useState(hariIni);
+  const [tanggalRilis, setTanggalRilis] = useState("");
 
   const [hasilCari, setHasilCari] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -79,7 +186,6 @@ export default function Tambah({ tontonan, setTontonan }) {
   const [tmdbId, setTmdbId] = useState(null);
   const [judulDipilih, setJudulDipilih] = useState(false);
 
-  // Mencari judul melalui TMDB.
   useEffect(() => {
     if (judul.trim().length < 2 || judulDipilih) {
       setHasilCari([]);
@@ -101,9 +207,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           `https://api.themoviedb.org/3/search/multi?api_key=${KEY}&query=${encodeURIComponent(judul)}&language=id-ID`
         );
 
-        if (!response.ok) {
-          throw new Error("Pencarian gagal");
-        }
+        if (!response.ok) throw new Error("Pencarian gagal");
 
         const data = await response.json();
 
@@ -148,26 +252,35 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTotalEpisode(0);
     setErrorCari("");
 
+    const rilisAwal = jenis === "movie"
+      ? item.release_date
+      : item.first_air_date;
+
+    setTanggalRilis(rilisAwal || "");
+
     try {
       const response = await fetch(
         `https://api.themoviedb.org/3/${jenis}/${item.id}?api_key=${KEY}&language=id-ID`
       );
 
-      if (!response.ok) {
-        throw new Error("Detail tidak ditemukan");
-      }
+      if (!response.ok) throw new Error("Detail tidak ditemukan");
 
       const detail = await response.json();
 
       setKategori(tentukanKategori(item, detail));
 
-      // Batas episode mengikuti data TMDB (khusus serial).
+      const tanggalDetail =
+        jenis === "movie"
+          ? detail.release_date
+          : detail.first_air_date;
+
+      setTanggalRilis(tanggalDetail || rilisAwal || "");
+
       const total =
         jenis === "tv" ? Number(detail.number_of_episodes) || 0 : 0;
 
       setTotalEpisode(total);
 
-      // Jika sudah terlanjur mengetik angka, sesuaikan dengan batas.
       setEpisode((sebelumnya) => {
         const angka = Number(sebelumnya) || 0;
         return total > 0 ? Math.min(angka, total) : angka;
@@ -177,7 +290,29 @@ export default function Tambah({ tontonan, setTontonan }) {
     }
   }
 
-  // Menghapus pilihan agar bisa mencari judul lain.
+  // Membandingkan judul berdasarkan TMDB ID atau nama.
+  const judulSama = (item) => {
+    if (tmdbId && item.tmdbId) {
+      return String(item.tmdbId) === String(tmdbId);
+    }
+
+    return item.judul?.trim().toLowerCase() === judul.trim().toLowerCase();
+  };
+
+  const tontonanSelesai = tontonan.find(
+    (item) => judulSama(item) && item.status === "Selesai"
+  );
+
+  const riwayatLama = tontonanSelesai
+    ? Array.isArray(tontonanSelesai.riwayatTonton) &&
+      tontonanSelesai.riwayatTonton.length > 0
+      ? tontonanSelesai.riwayatTonton
+      : [tontonanSelesai.tanggal || hariIni]
+    : [];
+
+  const tanggalRilisDipakai =
+    tontonanSelesai?.releaseDate || tanggalRilis;
+
   function gantiJudul() {
     setJudul("");
     setPoster("");
@@ -189,21 +324,20 @@ export default function Tambah({ tontonan, setTontonan }) {
     setEpisode(0);
     setTotalEpisode(0);
     setStatus(daftarStatus[0]);
+    setCatatan("");
+    setTanggalSelesai(hariIni);
+    setTanggalRilis("");
     setErrorCari("");
   }
 
-  // Membatasi episode: tidak boleh minus dan tidak boleh melebihi
-  // total episode dari TMDB (jika datanya ada).
   function batasiEpisode(nilai) {
     const angka = Math.max(Math.floor(Number(nilai) || 0), 0);
     return totalEpisode > 0 ? Math.min(angka, totalEpisode) : angka;
   }
 
-  // Dipakai saat episode diketik langsung.
   function ketikEpisode(teks) {
     const angka = teks.replace(/\D/g, "");
 
-    // Boleh dikosongkan sementara saat mengetik.
     if (angka === "") {
       setEpisode("");
       return;
@@ -223,33 +357,7 @@ export default function Tambah({ tontonan, setTontonan }) {
   const mencapaiBatas =
     totalEpisode > 0 && Number(episode) >= totalEpisode;
 
-  function simpan() {
-    if (!judul.trim()) return;
-
-    const idBaru =
-      tontonan.length === 0
-        ? 1
-        : Math.max(
-            ...tontonan.map((item) => Number(item.id) || 0)
-          ) + 1;
-
-    const itemBaru = {
-      id: idBaru,
-      judul: judul.trim(),
-      kategori: kategori,
-      format: format,
-      status: statusDipakai,
-      episode: format === "Serial" ? batasiEpisode(episode) : 0,
-      totalEpisode: format === "Serial" ? totalEpisode : 0,
-      rating: 0,
-      tanggal: "",
-      catatan: catatan,
-      poster: poster,
-      tmdbId: tmdbId,
-    };
-
-    setTontonan([...tontonan, itemBaru]);
-
+  function resetForm() {
     setJudul("");
     setKategori(daftarKategori[0]);
     setFormat(daftarFormat[0]);
@@ -261,11 +369,91 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTmdbId(null);
     setJudulDipilih(false);
     setHasilCari([]);
+    setTanggalSelesai(tanggalHariIni());
+    setTanggalRilis("");
+  }
+
+  function simpan() {
+    if (!judul.trim()) return;
+
+    if (statusDipakai === "Selesai") {
+      if (!tanggalSelesai) {
+        toast.error("Tanggal selesai menonton wajib diisi.");
+        return;
+      }
+
+      if (!tanggalValid(tanggalSelesai, tanggalRilisDipakai)) {
+        toast.error("Tanggal tidak valid.", {
+          description: tanggalRilisDipakai
+            ? `Tanggal harus antara ${formatTanggal(tanggalRilisDipakai)} dan hari ini.`
+            : "Tanggal harus sesuai kalender dan tidak boleh melebihi hari ini.",
+        });
+        return;
+      }
+    }
+
+    if (tontonanSelesai) {
+      setTontonan(
+        tontonan.map((item) =>
+          item.id === tontonanSelesai.id
+            ? {
+                ...item,
+                riwayatTonton: [
+                  ...riwayatLama,
+                  tanggalSelesai,
+                ],
+              }
+            : item
+        )
+      );
+
+      toast.success("Tontonan ulang berhasil ditambahkan", {
+        description: `${judul} • Tontonan ke-${riwayatLama.length + 1}`,
+      });
+
+      resetForm();
+      return;
+    }
+
+    const idBaru =
+      tontonan.length === 0
+        ? 1
+        : Math.max(
+            ...tontonan.map((item) => Number(item.id) || 0)
+          ) + 1;
+
+    const itemBaru = {
+      id: idBaru,
+      judul: judul.trim(),
+      kategori,
+      format,
+      status: statusDipakai,
+      episode: format === "Serial" ? batasiEpisode(episode) : 0,
+      totalEpisode: format === "Serial" ? totalEpisode : 0,
+      rating: 0,
+      tanggalInput: hariIni,
+      riwayatTonton:
+        statusDipakai === "Selesai" ? [tanggalSelesai] : [],
+      releaseDate: tanggalRilis,
+      catatan,
+      poster,
+      tmdbId,
+    };
+
+    setTontonan([...tontonan, itemBaru]);
 
     toast.success("Tontonan berhasil ditambahkan", {
       description: itemBaru.judul,
     });
+
+    resetForm();
   }
+
+  const modeRewatch = Boolean(tontonanSelesai);
+
+  const tanggalSelesaiValid =
+    tanggalSelesai &&
+    tanggalValid(tanggalSelesai, tanggalRilisDipakai);
 
   return (
     <main className="max-w-xl mx-auto px-6 py-10">
@@ -278,7 +466,6 @@ export default function Tambah({ tontonan, setTontonan }) {
       </p>
 
       <div className="flex flex-col gap-5">
-
         {/* Pencarian TMDB */}
         <div className="relative">
           <input
@@ -354,7 +541,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           )}
         </div>
 
-        {/* Informasi judul yang dipilih */}
+        {/* Informasi judul */}
         {judulDipilih && (
           <div className="flex items-center gap-4 rounded-2xl border border-neutral-800 bg-neutral-900 p-3">
             {poster && (
@@ -370,9 +557,7 @@ export default function Tambah({ tontonan, setTontonan }) {
                 Judul dipilih dari TMDB
               </p>
 
-              <p className="font-bold text-white">
-                {judul}
-              </p>
+              <p className="font-bold text-white">{judul}</p>
 
               <p className="mt-1 text-sm text-neutral-400">
                 {format} • {kategori}
@@ -380,6 +565,12 @@ export default function Tambah({ tontonan, setTontonan }) {
                   ? ` • ${totalEpisode} episode`
                   : ""}
               </p>
+
+              {tanggalRilis && (
+                <p className="mt-1 text-xs text-neutral-500">
+                  Rilis: {formatTanggal(tanggalRilis)}
+                </p>
+              )}
             </div>
 
             <button
@@ -389,6 +580,20 @@ export default function Tambah({ tontonan, setTontonan }) {
             >
               Ganti
             </button>
+          </div>
+        )}
+
+        {/* Informasi rewatch */}
+        {modeRewatch && (
+          <div className="rounded-2xl border border-red-500/40 bg-red-950/20 p-4">
+            <p className="text-sm font-bold text-red-400">
+              Kamu sudah menonton ini {riwayatLama.length} kali
+            </p>
+
+            <p className="mt-1 text-xs leading-relaxed text-neutral-300">
+              Judul ini sudah ada di daftar Sudah Ditonton.
+              Menyimpan akan menambahkan riwayat baru, bukan membuat judul duplikat.
+            </p>
           </div>
         )}
 
@@ -403,9 +608,7 @@ export default function Tambah({ tontonan, setTontonan }) {
             className={`${gaya} disabled:cursor-not-allowed disabled:opacity-60`}
           >
             {daftarKategori.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
+              <option key={k} value={k}>{k}</option>
             ))}
           </select>
         </label>
@@ -421,14 +624,12 @@ export default function Tambah({ tontonan, setTontonan }) {
             className={`${gaya} disabled:cursor-not-allowed disabled:opacity-60`}
           >
             {daftarFormat.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
+              <option key={f} value={f}>{f}</option>
             ))}
           </select>
         </label>
 
-        {/* Episode hanya untuk serial */}
+        {/* Episode */}
         {format === "Serial" && (
           <div className="flex flex-col gap-2">
             <label className="text-sm text-neutral-400">
@@ -449,7 +650,6 @@ export default function Tambah({ tontonan, setTontonan }) {
               </button>
 
               <div className="flex-1 text-center">
-                {/* Episode bisa diketik langsung */}
                 <input
                   type="text"
                   inputMode="numeric"
@@ -486,7 +686,7 @@ export default function Tambah({ tontonan, setTontonan }) {
             <p className="text-xs text-neutral-500">
               {totalEpisode > 0
                 ? `Ketik langsung atau pakai tombol. Maksimal ${totalEpisode} episode sesuai data TMDB.`
-                : "Masukkan jumlah episode yang sudah kamu tonton. Kamu bisa mengetiknya langsung."}
+                : "Masukkan jumlah episode yang sudah kamu tonton."}
             </p>
           </div>
         )}
@@ -519,6 +719,50 @@ export default function Tambah({ tontonan, setTontonan }) {
           </p>
         )}
 
+        {/* Tanggal hanya muncul untuk Selesai atau rewatch */}
+        {(statusDipakai === "Selesai" || modeRewatch) && (
+          <div className="flex flex-col gap-2 text-sm text-neutral-400">
+            <label>Selesai ditonton pada</label>
+
+            <InputTanggal
+              key={`${judul}-${modeRewatch}`}
+              value={tanggalSelesai}
+              onChange={setTanggalSelesai}
+            />
+
+            <p className="text-xs text-neutral-500">
+              Pilih tanggal, bulan, dan tahun secara manual.
+            </p>
+
+            {tanggalRilis && (
+              <p className="text-xs text-neutral-500">
+                Batas tanggal: {formatTanggal(tanggalRilis)} sampai{" "}
+                {formatTanggal(hariIni)}.
+              </p>
+            )}
+
+            {tanggalSelesai && !tanggalValid(
+              tanggalSelesai,
+              tanggalRilisDipakai
+            ) && (
+              <p className="text-xs text-red-400">
+                Tanggal harus valid, tidak boleh sebelum tanggal rilis, dan tidak boleh melewati hari ini.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Tanggal input otomatis */}
+        <div className="rounded-2xl border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+          <p className="text-xs text-neutral-500">
+            Tanggal dicatat otomatis
+          </p>
+
+          <p className="mt-1 text-sm font-semibold text-neutral-300">
+            {formatTanggal(hariIni)}
+          </p>
+        </div>
+
         {/* Catatan */}
         <input
           value={catatan}
@@ -527,14 +771,17 @@ export default function Tambah({ tontonan, setTontonan }) {
           className={gaya}
         />
 
-        {/* Tombol simpan */}
         <button
           type="button"
           onClick={simpan}
-          disabled={!judul.trim()}
+          disabled={
+            !judul.trim() ||
+            (statusDipakai === "Selesai" &&
+              !tanggalSelesaiValid)
+          }
           className="w-full rounded-full bg-red-600 px-6 py-3 font-bold text-white transition hover:bg-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Simpan Tontonan
+          {modeRewatch ? "Tambah Tonton Ulang" : "Simpan Tontonan"}
         </button>
       </div>
     </main>

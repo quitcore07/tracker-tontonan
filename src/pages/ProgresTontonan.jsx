@@ -1,6 +1,16 @@
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 
+// Menghasilkan tanggal hari ini.
+function tanggalHariIni() {
+  const sekarang = new Date();
+  const tahun = sekarang.getFullYear();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+
+  return `${tahun}-${bulan}-${hari}`;
+}
+
 export default function ProgresEpisode({ tontonan, setTontonan }) {
   function ubah(id, dataBaru) {
     setTontonan(
@@ -13,6 +23,24 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
           part,
           ...dataLama
         } = t;
+
+        // Jika status berubah menjadi selesai,
+        // tambahkan tanggal hari ini ke riwayat.
+        if (dataBaru.status === "Selesai") {
+          const riwayatLama = Array.isArray(dataLama.riwayatTonton)
+            ? dataLama.riwayatTonton
+            : [];
+
+          return {
+            ...dataLama,
+            ...dataBaru,
+            tanggalInput: dataLama.tanggalInput || tanggalHariIni(),
+            riwayatTonton: [
+              ...riwayatLama,
+              tanggalHariIni(),
+            ],
+          };
+        }
 
         return {
           ...dataLama,
@@ -154,7 +182,7 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                           )}
                         </p>
 
-                        {/* Bar progres (jika total episode diketahui) */}
+                        {/* Bar progres */}
                         {maks > 0 && (
                           <div className="mt-3">
                             <Progress value={persen} />
