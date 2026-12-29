@@ -1,67 +1,267 @@
+
+import { useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 
-// Menghasilkan tanggal hari ini.
-function tanggalHariIni() {
-  const sekarang = new Date();
-  const tahun = sekarang.getFullYear();
-  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
-  const hari = String(sekarang.getDate()).padStart(2, "0");
+const API_URL = "http://localhost:5000/api/tontonan";
 
-  return `${tahun}-${bulan}-${hari}`;
+function tanggalHariIni() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
 }
 
-export default function ProgresEpisode({ tontonan, setTontonan }) {
-  function ubah(id, dataBaru) {
-    setTontonan(
-      tontonan.map((t) => {
-        if (t.id !== id) return t;
+export default function ProgresTontonan({ tontonan, setTontonan }) {
+  const [menyimpan, setMenyimpan] = useState([]);
+  const [inputEpisode, setInputEpisode] = useState({});
 
-        // Membersihkan data Season dan Part lama.
-        const {
-          season,
-          part,
-          ...dataLama
-        } = t;
+  const daftarProgres = tontonan.filter(
+    (t) => t.status === "Sedang ditonton"
+  );
 
-        // Jika status berubah menjadi selesai,
-        // tambahkan tanggal hari ini ke riwayat.
-        if (dataBaru.status === "Selesai") {
-          const riwayatLama = Array.isArray(dataLama.riwayatTonton)
-            ? dataLama.riwayatTonton
-            : [];
+  async function ubah(id, dataBaru) {
+    if (menyimpan.includes(id)) return;
 
-          return {
-            ...dataLama,
-            ...dataBaru,
-            tanggalInput: dataLama.tanggalInput || tanggalHariIni(),
-            riwayatTonton: [
-              ...riwayatLama,
-              tanggalHariIni(),
-            ],
-          };
-        }
+    const tontonanLama = tontonan.find((t) => t.id === id);
+    if (!tontonanLama) return;
 
-        return {
-          ...dataLama,
-          ...dataBaru,
+    const payload = { ...dataBaru };
+
+    if (dataBaru.status === "Selesai") {
+      const riwayatLama = Array.isArray(tontonanLama.riwayatTonton)
+        ? [...tontonanLama.riwayatTonton]
+        : [];
+
+      const hariIni = tanggalHariIni();
+
+      const indeksAktif = riwayatLama.findIndex(
+        (item) =>
+          typeof item === "object" &&
+          item !== null &&
+          !item.tanggalSelesai
+      );
+
+      if (indeksAktif !== -1) {
+        riwayatLama[indeksAktif] = {
+          ...riwayatLama[indeksAktif],
+          tanggalSelesai: hariIni,
         };
-      })
+      } else {
+        const nomorTerakhir = riwayatLama.reduce(
+          (maks, item) =>
+            typeof item === "object" && item !== null
+              ? Math.max(maks, Number(item.tontonanKe) || 0)
+              : maks,
+          0
+        );
+
+        riwayatLama.push({
+          tontonanKe: nomorTerakhir + 1,
+          tanggalMulai: hariIni,
+          tanggalSelesai: hariIni,
+        });
+      }
+
+      payload.riwayatTonton = riwayatLama;
+    }
+
+    try {
+      setMenyimpan((sebelumnya) => [...sebelumnya, id]);
+
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok || !hasil.success) {
+        throw new Error(hasil.message || "Gagal memperbarui tontonan.");
+      }
+
+      setTontonan((sebelumnya) =>
+        sebelumnya.map((t) => (t.id === id ? hasil.data : t))
+      );
+
+      if (dataBaru.status === "Selesai") {
+        toast.success(`${tontonanLama.judul} berhasil diselesaikan.`);
+      } else {
+        toast.success("Progres tontonan berhasil diperbarui.");
+      }
+    } catch (error) {
+      console.error("Gagal memperbarui progres:", error);
+      toast.error("Gagal menyimpan perubahan. Coba lagi.");
+    } finally {
+      setMenyimpan((sebelumnya) =>
+        sebelumnya.filter((item) => item !== id)
+      );
+    }
+  }
+
+  function serialSudahSelesai(t, episodeSaatIni = t.episode) {
+    const total = Number(t.totalEpisode) || 0;
+    const episode = Number(episodeSaatIni) || 0;
+
+    return total > 0 && episode >= total;
+  }
+
+  function tandaiSelesai(t, episodeFinal = t.episode) {
+    const format = t.format || "Serial";
+
+    if (
+      format === "Serial" &&
+      !serialSudahSelesai(t, episodeFinal)
+    ) {
+      toast.error("Serial belum mencapai episode terakhir.", {
+        description: `Selesaikan sampai episode ${t.totalEpisode || "terakhir"} terlebih dahulu.`,
+      });
+      return;
+    }
+
+    const yakin = window.confirm(
+      `Tandai "${t.judul}" sebagai selesai ditonton?`
     );
+
+    if (!yakin) return;
+
+    ubah(t.id, {
+      episode: Number(episodeFinal) || 0,
+      status: "Selesai",
+    });
+  }
+
+  function tambahEpisode(t) {
+    const episode = Math.max(Number(t.episode) || 0, 0);
+    const maks = Number(t.totalEpisode) || 0;
+
+    if (maks > 0 && episode >= maks) return;
+
+    const episodeBaru =
+      maks > 0
+        ? Math.min(episode + 1, maks)
+        : episode + 1;
+
+    if (maks > 0 && episodeBaru >= maks) {
+      tandaiSelesai(t, episodeBaru);
+      return;
+    }
+
+    setInputEpisode((sebelumnya) => ({
+      ...sebelumnya,
+      [t.id]: String(episodeBaru),
+    }));
+
+    ubah(t.id, { episode: episodeBaru });
+  }
+
+  // Menyimpan angka dari input manual.
+  function simpanEpisodeManual(t) {
+    const nilai = inputEpisode[t.id];
+
+    if (nilai === undefined) return;
+
+    if (nilai.trim() === "") {
+      setInputEpisode((sebelumnya) => ({
+        ...sebelumnya,
+        [t.id]: String(t.episode || 0),
+      }));
+      return;
+    }
+
+    const angka = Math.max(Math.floor(Number(nilai) || 0), 0);
+    const maks = Number(t.totalEpisode) || 0;
+
+    const episodeBaru =
+      maks > 0 ? Math.min(angka, maks) : angka;
+
+    setInputEpisode((sebelumnya) => ({
+      ...sebelumnya,
+      [t.id]: String(episodeBaru),
+    }));
+
+    if (episodeBaru === Number(t.episode || 0)) return;
+
+    if (maks > 0 && episodeBaru >= maks) {
+      tandaiSelesai(t, episodeBaru);
+      return;
+    }
+
+    ubah(t.id, { episode: episodeBaru });
+  }
+
+  function resetEpisode(t) {
+    const yakin = window.confirm(
+      `Reset progres "${t.judul}" kembali ke episode 0? Riwayat tontonan tetap disimpan.`
+    );
+
+    if (!yakin) return;
+
+    setInputEpisode((sebelumnya) => ({
+      ...sebelumnya,
+      [t.id]: "0",
+    }));
+
+    ubah(t.id, { episode: 0 });
+  }
+
+  async function hapus(id) {
+    if (menyimpan.includes(id)) return;
+
+    const tontonanLama = tontonan.find((t) => t.id === id);
+    if (!tontonanLama) return;
+
+    const yakin = window.confirm(
+      `Yakin ingin menghapus "${tontonanLama.judul}" beserta riwayatnya?`
+    );
+
+    if (!yakin) return;
+
+    try {
+      setMenyimpan((sebelumnya) => [...sebelumnya, id]);
+
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "DELETE",
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok || !hasil.success) {
+        throw new Error(hasil.message || "Gagal menghapus tontonan.");
+      }
+
+      setTontonan((sebelumnya) =>
+        sebelumnya.filter((t) => t.id !== id)
+      );
+
+      toast.success("Tontonan berhasil dihapus.");
+    } catch (error) {
+      console.error("Gagal menghapus tontonan:", error);
+      toast.error("Gagal menghapus tontonan. Coba lagi.");
+    } finally {
+      setMenyimpan((sebelumnya) =>
+        sebelumnya.filter((item) => item !== id)
+      );
+    }
   }
 
   const tombolMerah =
-    "rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 active:scale-95";
+    "rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
   const tombolAbu =
-    "rounded-full bg-neutral-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-700 active:scale-95";
+    "rounded-full bg-neutral-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
   const tombolSelesai =
     "rounded-full border border-green-500 px-5 py-2.5 text-sm font-semibold text-green-400 transition hover:bg-green-500 hover:text-black active:scale-95";
 
+  const tombolHapus =
+    "rounded-full border border-red-500/50 px-5 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95";
+
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      {/* Header */}
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="mb-8">
         <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
           Watching Progress
@@ -72,12 +272,11 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
         </h2>
 
         <p className="mt-2 text-sm text-neutral-400">
-          Catat sampai mana kamu menonton.
+          Catat dan perbarui progres tontonanmu.
         </p>
       </div>
 
-      {/* Jika belum ada tontonan */}
-      {tontonan.length === 0 && (
+      {daftarProgres.length === 0 && (
         <div className="rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center">
           <div className="mb-3 text-5xl">🎬</div>
 
@@ -86,35 +285,39 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
           </h3>
 
           <p className="mt-2 text-sm text-neutral-400">
-            Tambahkan film atau serial melalui menu Catat Tontonan.
+            Tontonan yang sedang kamu ikuti akan muncul di sini.
           </p>
         </div>
       )}
 
-      {/* Daftar tontonan */}
-      <div className="flex flex-col gap-5">
-        {tontonan.map((t) => {
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        {daftarProgres.map((t) => {
           const format = t.format || "Serial";
           const episode = Math.max(Number(t.episode) || 0, 0);
-
-          // Batas episode dari TMDB (0 = tidak diketahui).
           const maks = Number(t.totalEpisode) || 0;
+
           const mencapaiBatas = maks > 0 && episode >= maks;
-          const persen = maks > 0 ? Math.min((episode / maks) * 100, 100) : 0;
+
+          const persen =
+            maks > 0
+              ? Math.min((episode / maks) * 100, 100)
+              : 0;
 
           const terkunci =
-            format === "Serial" && episode < 1;
+            format === "Serial" && !mencapaiBatas;
 
-          const selesai = t.status === "Selesai";
+          const sedangMenyimpan = menyimpan.includes(t.id);
+
+          const nilaiInput =
+            inputEpisode[t.id] ?? String(episode);
 
           return (
             <article
               key={t.id}
               className="group overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
             >
-              <div className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-6 sm:p-5">
-                {/* Poster */}
-                <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-neutral-800 sm:mx-0 sm:w-40">
+              <div className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-5 sm:p-5">
+                <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-neutral-800 sm:mx-0 sm:w-32">
                   {t.poster ? (
                     <img
                       src={t.poster}
@@ -126,7 +329,6 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
                       <span className="text-4xl">🎬</span>
-
                       <p className="text-xs text-neutral-500">
                         Poster belum tersedia
                       </p>
@@ -138,7 +340,6 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                   </Badge>
                 </div>
 
-                {/* Informasi dan kontrol */}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="mb-4">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -149,23 +350,42 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                         {t.kategori || "Lainnya"}
                       </Badge>
 
-                      <Badge
-                        className={
-                          selesai
-                            ? "bg-green-500/10 text-green-400"
-                            : "bg-red-500/10 text-red-400"
-                        }
-                      >
-                        {t.status || "Belum ditonton"}
+                      <Badge className="bg-red-500/10 text-red-400">
+                        Sedang ditonton
                       </Badge>
                     </div>
 
-                    <h3 className="break-words text-xl font-black text-white sm:text-2xl">
+                    <h3 className="break-words text-xl font-black text-white">
                       {t.judul}
                     </h3>
+
+                    {Array.isArray(t.riwayatTonton) &&
+                      t.riwayatTonton.some(
+                        (item) =>
+                          typeof item === "object" &&
+                          item !== null
+                      ) && (
+                        <p className="mt-2 text-xs font-bold text-red-400">
+                          {(() => {
+                            const siklusAktif = t.riwayatTonton.find(
+                              (item) =>
+                                typeof item === "object" &&
+                                item !== null &&
+                                !item.tanggalSelesai
+                            );
+
+                            const nomor =
+                              siklusAktif?.tontonanKe ||
+                              t.riwayatTonton.length;
+
+                            return nomor > 1
+                              ? `REWATCH × ${nomor}`
+                              : "WATCH × 1";
+                          })()}
+                        </p>
+                      )}
                   </div>
 
-                  {/* Informasi progres */}
                   <div className="mb-5 rounded-2xl border border-neutral-800 bg-black/20 p-4">
                     {format === "Serial" ? (
                       <>
@@ -173,17 +393,50 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                           Progres saat ini
                         </p>
 
-                        <p className="mt-1 text-2xl font-black text-red-500">
-                          Episode {episode}
+                        {/* Input episode manual */}
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="text-2xl font-black text-red-500">
+                            Episode
+                          </span>
+
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            value={nilaiInput}
+                            disabled={sedangMenyimpan}
+                            aria-label={`Episode saat ini untuk ${t.judul}`}
+                            onChange={(e) => {
+                              const angka = e.target.value.replace(/\D/g, "");
+
+                              setInputEpisode((sebelumnya) => ({
+                                ...sebelumnya,
+                                [t.id]: angka,
+                              }));
+                            }}
+                            onFocus={(e) => e.target.select()}
+                            onBlur={() => simpanEpisodeManual(t)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            className="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-center text-2xl font-black text-red-500 outline-none focus:border-red-500 disabled:opacity-50"
+                          />
+
                           {maks > 0 && (
-                            <span className="ml-2 text-sm font-medium text-neutral-500">
-                              dari {maks}
+                            <span className="text-sm font-medium text-neutral-500">
+                              / {maks}
                             </span>
                           )}
+                        </div>
+
+                        <p className="mt-1 text-xs text-neutral-500">
+                          Klik angka untuk mengubah episode secara manual.
                         </p>
 
-                        {/* Bar progres */}
-                        {maks > 0 && (
+                        {maks > 0 ? (
                           <div className="mt-3">
                             <Progress value={persen} />
 
@@ -191,6 +444,10 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                               {Math.round(persen)}% selesai
                             </p>
                           </div>
+                        ) : (
+                          <p className="mt-2 text-xs text-yellow-500">
+                            Total episode belum tersedia.
+                          </p>
                         )}
                       </>
                     ) : (
@@ -206,88 +463,80 @@ export default function ProgresEpisode({ tontonan, setTontonan }) {
                     )}
                   </div>
 
-                  {/* Kontrol progres */}
-                  <div className="mt-auto">
-                    {selesai ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          ubah(t.id, {
-                            status: "Sedang ditonton",
-                          })
-                        }
-                        className={tombolMerah}
-                      >
-                        Tonton Lagi
-                      </button>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {format === "Serial" && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={mencapaiBatas}
-                              onClick={() =>
-                                ubah(t.id, {
-                                  episode:
-                                    maks > 0
-                                      ? Math.min(episode + 1, maks)
-                                      : episode + 1,
-                                })
-                              }
-                              className={`${tombolMerah} disabled:cursor-not-allowed disabled:opacity-40`}
-                            >
-                              + Episode
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={episode <= 0}
-                              onClick={() =>
-                                ubah(t.id, {
-                                  episode: Math.max(episode - 1, 0),
-                                })
-                              }
-                              className={`${tombolAbu} disabled:cursor-not-allowed disabled:opacity-40`}
-                            >
-                              − Episode
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                ubah(t.id, { episode: 0 })
-                              }
-                              className={tombolAbu}
-                            >
-                              Reset
-                            </button>
-                          </>
-                        )}
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    {format === "Serial" && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={mencapaiBatas || sedangMenyimpan}
+                          onClick={() => tambahEpisode(t)}
+                          className={tombolMerah}
+                        >
+                          + Episode
+                        </button>
 
                         <button
                           type="button"
-                          onClick={() =>
-                            ubah(t.id, { status: "Selesai" })
-                          }
-                          disabled={terkunci}
-                          className={
-                            terkunci
-                              ? "cursor-not-allowed rounded-full border border-red-500/50 px-5 py-2.5 text-sm font-semibold text-red-400/50"
-                              : tombolSelesai
-                          }
+                          disabled={episode <= 0 || sedangMenyimpan}
+                          onClick={() => {
+                            const baru = Math.max(episode - 1, 0);
+
+                            setInputEpisode((sebelumnya) => ({
+                              ...sebelumnya,
+                              [t.id]: String(baru),
+                            }));
+
+                            ubah(t.id, { episode: baru });
+                          }}
+                          className={tombolAbu}
                         >
-                          Tandai Selesai
+                          − Episode
                         </button>
 
-                        {terkunci && (
-                          <p className="w-full rounded-2xl border border-red-500/30 bg-red-950/20 px-4 py-3 text-xs leading-relaxed text-red-400">
-                            Tonton minimal 1 episode untuk membuka tombol Tandai Selesai.
-                          </p>
-                        )}
-                      </div>
+                        <button
+                          type="button"
+                          disabled={sedangMenyimpan}
+                          onClick={() => resetEpisode(t)}
+                          className={tombolAbu}
+                        >
+                          Reset
+                        </button>
+                      </>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => tandaiSelesai(t)}
+                      disabled={terkunci || sedangMenyimpan}
+                      title={
+                        terkunci
+                          ? "Selesaikan semua episode terlebih dahulu."
+                          : "Tandai selesai"
+                      }
+                      className={
+                        terkunci || sedangMenyimpan
+                          ? "cursor-not-allowed rounded-full border border-neutral-700 px-5 py-2.5 text-sm font-semibold text-neutral-500"
+                          : tombolSelesai
+                      }
+                    >
+                      Tandai Selesai
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={sedangMenyimpan}
+                      onClick={() => hapus(t.id)}
+                      className={`${tombolHapus} disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      {sedangMenyimpan ? "Memproses..." : "Hapus"}
+                    </button>
                   </div>
+
+                  {terkunci && (
+                    <p className="mt-3 rounded-2xl border border-red-500/30 bg-red-950/20 px-4 py-3 text-xs leading-relaxed text-red-400">
+                      Selesaikan sampai episode {maks || "terakhir"} untuk membuka tombol Tandai Selesai.
+                    </p>
+                  )}
                 </div>
               </div>
             </article>

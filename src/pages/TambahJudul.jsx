@@ -7,6 +7,7 @@ import {
 } from "../data/tontonan";
 
 const KEY = import.meta.env.VITE_TMDB_KEY;
+const API_URL = "http://localhost:5000/api/tontonan";
 
 const gaya =
   "w-full bg-neutral-900 border border-neutral-800 rounded-2xl px-4 py-3 text-white outline-none transition focus:border-red-600 focus:ring-1 focus:ring-red-600";
@@ -61,7 +62,7 @@ function formatTanggal(tanggal) {
   });
 }
 
-// Input tanggal manual: pengguna memilih sendiri bagian yang ingin diedit.
+// Input tanggal manual.
 function InputTanggal({ value, onChange }) {
   const bagian = (value || "").split("-");
   const [tahun, setTahun] = useState(bagian[0] || "");
@@ -185,6 +186,7 @@ export default function Tambah({ tontonan, setTontonan }) {
   const [poster, setPoster] = useState("");
   const [tmdbId, setTmdbId] = useState(null);
   const [judulDipilih, setJudulDipilih] = useState(false);
+  const [menyimpan, setMenyimpan] = useState(false);
 
   useEffect(() => {
     if (judul.trim().length < 2 || judulDipilih) {
@@ -252,9 +254,10 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTotalEpisode(0);
     setErrorCari("");
 
-    const rilisAwal = jenis === "movie"
-      ? item.release_date
-      : item.first_air_date;
+    const rilisAwal =
+      jenis === "movie"
+        ? item.release_date
+        : item.first_air_date;
 
     setTanggalRilis(rilisAwal || "");
 
@@ -280,38 +283,32 @@ export default function Tambah({ tontonan, setTontonan }) {
         jenis === "tv" ? Number(detail.number_of_episodes) || 0 : 0;
 
       setTotalEpisode(total);
-
-      setEpisode((sebelumnya) => {
-        const angka = Number(sebelumnya) || 0;
-        return total > 0 ? Math.min(angka, total) : angka;
-      });
+      setEpisode(0);
     } catch {
       setKategori(tentukanKategori(item, item));
     }
   }
 
-  // Membandingkan judul berdasarkan TMDB ID atau nama.
-  const judulSama = (item) => {
+  // Mencari judul yang sama, baik sedang ditonton maupun sudah selesai.
+  function judulSama(item) {
     if (tmdbId && item.tmdbId) {
       return String(item.tmdbId) === String(tmdbId);
     }
 
-    return item.judul?.trim().toLowerCase() === judul.trim().toLowerCase();
-  };
+    return (
+      item.judul?.trim().toLowerCase() ===
+      judul.trim().toLowerCase()
+    );
+  }
 
-  const tontonanSelesai = tontonan.find(
-    (item) => judulSama(item) && item.status === "Selesai"
-  );
+  // Cari satu data yang sudah ada dengan judul yang sama.
+  const tontonanAda = tontonan.find((item) => judulSama(item));
 
-  const riwayatLama = tontonanSelesai
-    ? Array.isArray(tontonanSelesai.riwayatTonton) &&
-      tontonanSelesai.riwayatTonton.length > 0
-      ? tontonanSelesai.riwayatTonton
-      : [tontonanSelesai.tanggal || hariIni]
-    : [];
+  const tontonanSelesai =
+    tontonanAda?.status === "Selesai" ? tontonanAda : null;
 
   const tanggalRilisDipakai =
-    tontonanSelesai?.releaseDate || tanggalRilis;
+    tontonanAda?.releaseDate || tanggalRilis;
 
   function gantiJudul() {
     setJudul("");
@@ -373,8 +370,18 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTanggalRilis("");
   }
 
-  function simpan() {
-    if (!judul.trim()) return;
+  // Menyimpan data baru atau memperbarui judul yang sudah ada.
+  async function simpan() {
+    if (!judul.trim() || menyimpan) return;
+
+    // Judul yang sudah selesai tidak boleh ditambahkan ulang dari form ini.
+    if (tontonanSelesai) {
+      toast.error("Judul ini sudah selesai ditonton.", {
+        description:
+          "Gunakan tombol Tonton Lagi di menu Sudah Ditonton untuk memulai siklus baru.",
+      });
+      return;
+    }
 
     if (statusDipakai === "Selesai") {
       if (!tanggalSelesai) {
@@ -392,61 +399,189 @@ export default function Tambah({ tontonan, setTontonan }) {
       }
     }
 
-    if (tontonanSelesai) {
-      setTontonan(
-        tontonan.map((item) =>
-          item.id === tontonanSelesai.id
-            ? {
-                ...item,
-                riwayatTonton: [
-                  ...riwayatLama,
-                  tanggalSelesai,
-                ],
-              }
-            : item
-        )
-      );
+    setMenyimpan(true);
 
-      toast.success("Tontonan ulang berhasil ditambahkan", {
-        description: `${judul} • Tontonan ke-${riwayatLama.length + 1}`,
+    try {
+      const episodeBaru =
+        format === "Serial" ? batasiEpisode(episode) : 0;
+
+      // Jika judul sudah ada, perbarui data yang sama menggunakan PUT.
+      if (tontonanAda) {
+        const riwayatLama = Array.isArray(tontonanAda.riwayatTonton)
+          ? tontonanAda.riwayatTonton
+          : [];
+
+        let riwayatBaru = riwayatLama;
+
+        // Jika mulai menonton dari status Watchlist, buat siklus pertama.
+        if (
+          tontonanAda.status === "Mau ditonton" &&
+          statusDipakai === "Sedang ditonton" &&
+          riwayatLama.length === 0
+        ) {
+          riwayatBaru = [
+            {
+              tontonanKe: 1,
+              tanggalMulai: hariIni,
+              tanggalSelesai: null,
+            },
+          ];
+        }
+
+        // Jika diselesaikan, perbarui tanggal selesai pada siklus aktif.
+        if (statusDipakai === "Selesai") {
+          if (riwayatBaru.length === 0) {
+            riwayatBaru = [
+              {
+                tontonanKe: 1,
+                tanggalMulai: hariIni,
+                tanggalSelesai: tanggalSelesai,
+              },
+            ];
+          } else {
+            const riwayatObjek = [...riwayatBaru];
+            const indeksAktif = riwayatObjek.length - 1;
+            const siklusAktif = riwayatObjek[indeksAktif];
+
+            if (
+              typeof siklusAktif === "object" &&
+              siklusAktif !== null
+            ) {
+              riwayatObjek[indeksAktif] = {
+                ...siklusAktif,
+                tanggalSelesai: tanggalSelesai,
+              };
+            } else {
+              riwayatObjek[indeksAktif] = {
+                tontonanKe: indeksAktif + 1,
+                tanggalMulai: null,
+                tanggalSelesai: tanggalSelesai,
+              };
+            }
+
+            riwayatBaru = riwayatObjek;
+          }
+        }
+
+        const dataPerubahan = {
+          kategori,
+          format,
+          status: statusDipakai,
+          episode: episodeBaru,
+          totalEpisode:
+            format === "Serial" ? totalEpisode : 0,
+          catatan,
+          poster: poster || tontonanAda.poster || "",
+          tmdbId: tmdbId || tontonanAda.tmdbId || null,
+          riwayatTonton: riwayatBaru,
+        };
+
+        const response = await fetch(
+          `${API_URL}/${tontonanAda.id}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(dataPerubahan),
+          }
+        );
+
+        const hasil = await response.json();
+
+        if (!response.ok || !hasil.success) {
+          throw new Error(
+            hasil.message || "Gagal memperbarui tontonan."
+          );
+        }
+
+        setTontonan((sebelumnya) =>
+          sebelumnya.map((item) =>
+            item.id === tontonanAda.id
+              ? hasil.data
+              : item
+          )
+        );
+
+        toast.success("Data tontonan berhasil diperbarui", {
+          description: `${judul} • Episode ${episodeBaru}`,
+        });
+
+        resetForm();
+        return;
+      }
+
+      // Jika belum ada, buat data baru menggunakan POST.
+      const riwayatAwal =
+        statusDipakai === "Sedang ditonton"
+          ? [
+              {
+                tontonanKe: 1,
+                tanggalMulai: hariIni,
+                tanggalSelesai: null,
+              },
+            ]
+          : statusDipakai === "Selesai"
+            ? [
+                {
+                  tontonanKe: 1,
+                  tanggalMulai: hariIni,
+                  tanggalSelesai: tanggalSelesai,
+                },
+              ]
+            : [];
+
+      const itemBaru = {
+        judul: judul.trim(),
+        kategori,
+        format,
+        status: statusDipakai,
+        episode: episodeBaru,
+        totalEpisode: format === "Serial" ? totalEpisode : 0,
+        rating: 0,
+        tanggalInput: hariIni,
+        riwayatTonton: riwayatAwal,
+        catatan,
+        poster,
+        tmdbId,
+      };
+
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(itemBaru),
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok || !hasil.success) {
+        throw new Error(
+          hasil.message || "Gagal menyimpan tontonan."
+        );
+      }
+
+      setTontonan((sebelumnya) => [
+        ...sebelumnya,
+        hasil.data,
+      ]);
+
+      toast.success("Tontonan berhasil ditambahkan", {
+        description: itemBaru.judul,
       });
 
       resetForm();
-      return;
+    } catch (error) {
+      console.error("Gagal menyimpan tontonan:", error);
+
+      toast.error("Gagal menyimpan tontonan", {
+        description:
+          error.message || "Periksa koneksi backend PostgreSQL.",
+      });
+    } finally {
+      setMenyimpan(false);
     }
-
-    const idBaru =
-      tontonan.length === 0
-        ? 1
-        : Math.max(
-            ...tontonan.map((item) => Number(item.id) || 0)
-          ) + 1;
-
-    const itemBaru = {
-      id: idBaru,
-      judul: judul.trim(),
-      kategori,
-      format,
-      status: statusDipakai,
-      episode: format === "Serial" ? batasiEpisode(episode) : 0,
-      totalEpisode: format === "Serial" ? totalEpisode : 0,
-      rating: 0,
-      tanggalInput: hariIni,
-      riwayatTonton:
-        statusDipakai === "Selesai" ? [tanggalSelesai] : [],
-      releaseDate: tanggalRilis,
-      catatan,
-      poster,
-      tmdbId,
-    };
-
-    setTontonan([...tontonan, itemBaru]);
-
-    toast.success("Tontonan berhasil ditambahkan", {
-      description: itemBaru.judul,
-    });
-
-    resetForm();
   }
 
   const modeRewatch = Boolean(tontonanSelesai);
@@ -583,16 +718,20 @@ export default function Tambah({ tontonan, setTontonan }) {
           </div>
         )}
 
-        {/* Informasi rewatch */}
-        {modeRewatch && (
+        {/* Informasi jika judul sudah ada */}
+        {tontonanAda && (
           <div className="rounded-2xl border border-red-500/40 bg-red-950/20 p-4">
             <p className="text-sm font-bold text-red-400">
-              Kamu sudah menonton ini {riwayatLama.length} kali
+              Judul ini sudah ada di daftar tontonan.
             </p>
 
             <p className="mt-1 text-xs leading-relaxed text-neutral-300">
-              Judul ini sudah ada di daftar Sudah Ditonton.
-              Menyimpan akan menambahkan riwayat baru, bukan membuat judul duplikat.
+              Status saat ini: {tontonanAda.status}.
+              {tontonanAda.status === "Sedang ditonton"
+                ? " Data yang kamu simpan akan memperbarui progres judul yang sudah ada, bukan membuat judul baru."
+                : tontonanAda.status === "Mau ditonton"
+                  ? " Data yang kamu simpan akan memperbarui judul yang sudah ada."
+                  : " Untuk menonton ulang, gunakan tombol Tonton Lagi di menu Sudah Ditonton."}
             </p>
           </div>
         )}
@@ -719,8 +858,8 @@ export default function Tambah({ tontonan, setTontonan }) {
           </p>
         )}
 
-        {/* Tanggal hanya muncul untuk Selesai atau rewatch */}
-        {(statusDipakai === "Selesai" || modeRewatch) && (
+        {/* Tanggal selesai */}
+        {statusDipakai === "Selesai" && (
           <div className="flex flex-col gap-2 text-sm text-neutral-400">
             <label>Selesai ditonton pada</label>
 
@@ -775,13 +914,20 @@ export default function Tambah({ tontonan, setTontonan }) {
           type="button"
           onClick={simpan}
           disabled={
+            menyimpan ||
             !judul.trim() ||
             (statusDipakai === "Selesai" &&
               !tanggalSelesaiValid)
           }
           className="w-full rounded-full bg-red-600 px-6 py-3 font-bold text-white transition hover:bg-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {modeRewatch ? "Tambah Tonton Ulang" : "Simpan Tontonan"}
+          {menyimpan
+            ? "Menyimpan..."
+            : tontonanSelesai
+              ? "Sudah Selesai Ditonton"
+              : tontonanAda
+                ? "Perbarui Tontonan"
+                : "Simpan Tontonan"}
         </button>
       </div>
     </main>

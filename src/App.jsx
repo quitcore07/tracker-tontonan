@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, NavLink, useLocation } from "react-router";
 
@@ -16,52 +17,8 @@ import CariTontonan from "./pages/CariTontonan";
 import StatistikSaya from "./pages/StatistikSaya";
 import CaraPakai from "./pages/CaraPakai";
 
-import { dataAwal } from "./data/tontonan";
-
-// Menghasilkan tanggal hari ini dalam format YYYY-MM-DD.
-function tanggalHariIni() {
-  const sekarang = new Date();
-  const tahun = sekarang.getFullYear();
-  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
-  const hari = String(sekarang.getDate()).padStart(2, "0");
-
-  return `${tahun}-${bulan}-${hari}`;
-}
-
-// Migrasi data lama agar memiliki tanggalInput dan riwayatTonton.
-function ambilData() {
-  const simpanan = localStorage.getItem("tontonan");
-  const data = simpanan ? JSON.parse(simpanan) : dataAwal;
-  const hariIni = tanggalHariIni();
-
-  return data.map((t) => {
-    const tanggalLama = t.tanggal || "";
-
-    // Mengambil riwayat lama jika sudah tersedia.
-    let riwayatTonton = Array.isArray(t.riwayatTonton)
-      ? t.riwayatTonton.filter(Boolean)
-      : [];
-
-    // Data lama yang sudah selesai mendapatkan satu riwayat.
-    if (t.status === "Selesai" && riwayatTonton.length === 0) {
-      riwayatTonton = [tanggalLama || hariIni];
-    }
-
-    return {
-      ...t,
-
-      // Mempertahankan kategori baru.
-      kategori:
-        t.kategori === "Kartun" ? "Animasi" : t.kategori,
-
-      // Tanggal pencatatan.
-      tanggalInput: t.tanggalInput || tanggalLama || hariIni,
-
-      // Riwayat seluruh tanggal selesai menonton.
-      riwayatTonton,
-    };
-  });
-}
+// Alamat backend API.
+const API_URL = "http://localhost:5000/api/tontonan";
 
 function TeksBerjalan({ tontonan }) {
   if (tontonan.length === 0) return null;
@@ -86,18 +43,62 @@ function TeksBerjalan({ tontonan }) {
 }
 
 export default function App() {
-  const [tontonan, setTontonan] = useState(ambilData);
+  const [tontonan, setTontonan] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [splash, setSplash] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   const lokasi = useLocation();
 
   const selesaiSplash = useCallback(() => setSplash(false), []);
 
-  // Menyimpan data setiap kali tontonan berubah.
+  // Mengambil data tontonan dari backend PostgreSQL.
   useEffect(() => {
-    localStorage.setItem("tontonan", JSON.stringify(tontonan));
-  }, [tontonan]);
+    const controller = new AbortController();
+
+    async function ambilData() {
+      try {
+        setLoading(true);
+
+        const response = await fetch(API_URL, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Gagal mengambil data tontonan.");
+        }
+
+        const hasil = await response.json();
+
+        const data = hasil.data.map((t) => ({
+          ...t,
+
+          // Menyesuaikan kategori lama.
+          kategori:
+            t.kategori === "Kartun" ? "Animasi" : t.kategori,
+
+          // Memastikan riwayat berbentuk array.
+          riwayatTonton: Array.isArray(t.riwayatTonton)
+            ? t.riwayatTonton.filter(Boolean)
+            : [],
+        }));
+
+        setTontonan(data);
+      } catch (error) {
+        if (error.name === "AbortError") return;
+
+        console.error("Gagal mengambil data:", error);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    ambilData();
+
+    return () => controller.abort();
+  }, []);
 
   // Kunci scroll halaman ketika menu HP terbuka.
   useEffect(() => {
@@ -131,8 +132,11 @@ export default function App() {
 
   return (
     <div className="latar min-h-screen flex flex-col text-white">
-      {splash && (
-        <SplashScreen tontonan={tontonan} onSelesai={selesaiSplash} />
+      {splash && !loading && (
+        <SplashScreen
+          tontonan={tontonan}
+          onSelesai={selesaiSplash}
+        />
       )}
 
       <Toaster theme="dark" position="top-center" />
