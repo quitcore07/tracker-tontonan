@@ -8,6 +8,7 @@ import "dotenv/config";
 
 import pool from "./config/db.js";
 import tontonanRoutes from "./routes/tontonanRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 // =====================================
 // INISIALISASI SERVER
@@ -61,10 +62,11 @@ app.get("/api/health", async (req, res) => {
 });
 
 // =====================================
-// ROUTES TONTONAN
+// ROUTES
 // =====================================
 
 app.use("/api/tontonan", tontonanRoutes);
+app.use("/api/auth", authRoutes);
 
 // =====================================
 // MENJALANKAN SERVER

@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +19,39 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     (t) => t.status === "Sedang ditonton"
   );
 
+  // =====================================
+  // MENGAMBIL TOKEN LOGIN
+  // =====================================
+
+  function ambilHeaderAuth() {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      toast.error("Akses ditolak", {
+        description: "Silakan login terlebih dahulu.",
+      });
+
+      return null;
+    }
+
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
+  // =====================================
+  // UPDATE TONTONAN
+  // =====================================
+
   async function ubah(id, dataBaru) {
     if (menyimpan.includes(id)) return;
 
     const tontonanLama = tontonan.find((t) => t.id === id);
     if (!tontonanLama) return;
+
+    const headersAuth = ambilHeaderAuth();
+    if (!headersAuth) return;
 
     const payload = { ...dataBaru };
 
@@ -71,9 +98,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
       const response = await fetch(`${API_URL}/${id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: headersAuth,
         body: JSON.stringify(payload),
       });
 
@@ -102,12 +127,20 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     }
   }
 
+  // =====================================
+  // VALIDASI EPISODE
+  // =====================================
+
   function serialSudahSelesai(t, episodeSaatIni = t.episode) {
     const total = Number(t.totalEpisode) || 0;
     const episode = Number(episodeSaatIni) || 0;
 
     return total > 0 && episode >= total;
   }
+
+  // =====================================
+  // TANDAI SELESAI
+  // =====================================
 
   function tandaiSelesai(t, episodeFinal = t.episode) {
     const format = t.format || "Serial";
@@ -134,6 +167,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     });
   }
 
+  // =====================================
+  // TAMBAH EPISODE
+  // =====================================
+
   function tambahEpisode(t) {
     const episode = Math.max(Number(t.episode) || 0, 0);
     const maks = Number(t.totalEpisode) || 0;
@@ -158,7 +195,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     ubah(t.id, { episode: episodeBaru });
   }
 
-  // Menyimpan angka dari input manual.
+  // =====================================
+  // INPUT EPISODE MANUAL
+  // =====================================
+
   function simpanEpisodeManual(t) {
     const nilai = inputEpisode[t.id];
 
@@ -193,6 +233,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     ubah(t.id, { episode: episodeBaru });
   }
 
+  // =====================================
+  // RESET EPISODE
+  // =====================================
+
   function resetEpisode(t) {
     const yakin = window.confirm(
       `Reset progres "${t.judul}" kembali ke episode 0? Riwayat tontonan tetap disimpan.`
@@ -208,6 +252,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     ubah(t.id, { episode: 0 });
   }
 
+  // =====================================
+  // HAPUS TONTONAN
+  // =====================================
+
   async function hapus(id) {
     if (menyimpan.includes(id)) return;
 
@@ -220,11 +268,15 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
     if (!yakin) return;
 
+    const headersAuth = ambilHeaderAuth();
+    if (!headersAuth) return;
+
     try {
       setMenyimpan((sebelumnya) => [...sebelumnya, id]);
 
       const response = await fetch(`${API_URL}/${id}`, {
         method: "DELETE",
+        headers: headersAuth,
       });
 
       const hasil = await response.json();
@@ -248,6 +300,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     }
   }
 
+  // =====================================
+  // STYLE TOMBOL
+  // =====================================
+
   const tombolMerah =
     "rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -259,6 +315,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
   const tombolHapus =
     "rounded-full border border-red-500/50 px-5 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95";
+
+  // =====================================
+  // TAMPILAN
+  // =====================================
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
@@ -393,7 +453,6 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                           Progres saat ini
                         </p>
 
-                        {/* Input episode manual */}
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-2xl font-black text-red-500">
                             Episode

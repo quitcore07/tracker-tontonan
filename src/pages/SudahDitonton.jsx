@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { daftarKategori } from "../data/tontonan";
@@ -187,6 +186,27 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   const hariIni = tanggalHariIni();
 
   // =====================================
+  // AUTENTIKASI JWT
+  // =====================================
+
+  function ambilHeaderAuth() {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      toast.error("Akses ditolak", {
+        description: "Silakan login terlebih dahulu.",
+      });
+
+      return null;
+    }
+
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
+  // =====================================
   // DATA RIWAYAT
   // =====================================
 
@@ -258,14 +278,15 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   async function perbaruiTontonan(id, perubahan) {
     if (sedangMenyimpan) return false;
 
+    const headersAuth = ambilHeaderAuth();
+    if (!headersAuth) return false;
+
     setSedangMenyimpan(true);
 
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: headersAuth,
         body: JSON.stringify(perubahan),
       });
 
@@ -485,11 +506,15 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   async function hapus(id) {
     if (sedangMenyimpan) return;
 
+    const headersAuth = ambilHeaderAuth();
+    if (!headersAuth) return;
+
     setSedangMenyimpan(true);
 
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: "DELETE",
+        headers: headersAuth,
       });
 
       const hasil = await response.json();
@@ -519,6 +544,9 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   async function hapusSemua() {
     if (ketikan !== "HAPUS" || sedangMenyimpan) return;
 
+    const headersAuth = ambilHeaderAuth();
+    if (!headersAuth) return;
+
     setSedangMenyimpan(true);
 
     try {
@@ -526,6 +554,7 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
         riwayat.map(async (t) => {
           const response = await fetch(`${API_URL}/${t.id}`, {
             method: "DELETE",
+            headers: headersAuth,
           });
 
           const hasil = await response.json();
@@ -684,7 +713,6 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
               </span>
             </div>
 
-            {/* 1 KOLOM DI HP/TABLET, 2 KOLOM DI LAPTOP */}
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:gap-5">
               {daftarJudul.map((t, nomor) => {
                 const daftarSiklus = ambilRiwayat(t);
@@ -847,7 +875,6 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
                             </span>
                           </div>
 
-                          {/* TEPAT 3 BARIS TERLIHAT */}
                           <div className="max-h-[150px] space-y-2 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:#525252_#171717] [scrollbar-width:thin]">
                             {daftarSiklus.map((siklus, index) => {
                               const sedangTerbuka =

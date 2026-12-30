@@ -289,7 +289,7 @@ export default function Tambah({ tontonan, setTontonan }) {
     }
   }
 
-  // Mencari judul yang sama, baik sedang ditonton maupun sudah selesai.
+  // Mencari judul yang sama.
   function judulSama(item) {
     if (tmdbId && item.tmdbId) {
       return String(item.tmdbId) === String(tmdbId);
@@ -301,7 +301,6 @@ export default function Tambah({ tontonan, setTontonan }) {
     );
   }
 
-  // Cari satu data yang sudah ada dengan judul yang sama.
   const tontonanAda = tontonan.find((item) => judulSama(item));
 
   const tontonanSelesai =
@@ -374,7 +373,16 @@ export default function Tambah({ tontonan, setTontonan }) {
   async function simpan() {
     if (!judul.trim() || menyimpan) return;
 
-    // Judul yang sudah selesai tidak boleh ditambahkan ulang dari form ini.
+    // Ambil token login terbaru dari localStorage.
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      toast.error("Akses ditolak", {
+        description: "Silakan login terlebih dahulu.",
+      });
+      return;
+    }
+
     if (tontonanSelesai) {
       toast.error("Judul ini sudah selesai ditonton.", {
         description:
@@ -405,6 +413,12 @@ export default function Tambah({ tontonan, setTontonan }) {
       const episodeBaru =
         format === "Serial" ? batasiEpisode(episode) : 0;
 
+      // Header autentikasi untuk semua request ke backend.
+      const headersAuth = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      };
+
       // Jika judul sudah ada, perbarui data yang sama menggunakan PUT.
       if (tontonanAda) {
         const riwayatLama = Array.isArray(tontonanAda.riwayatTonton)
@@ -413,7 +427,6 @@ export default function Tambah({ tontonan, setTontonan }) {
 
         let riwayatBaru = riwayatLama;
 
-        // Jika mulai menonton dari status Watchlist, buat siklus pertama.
         if (
           tontonanAda.status === "Mau ditonton" &&
           statusDipakai === "Sedang ditonton" &&
@@ -428,7 +441,6 @@ export default function Tambah({ tontonan, setTontonan }) {
           ];
         }
 
-        // Jika diselesaikan, perbarui tanggal selesai pada siklus aktif.
         if (statusDipakai === "Selesai") {
           if (riwayatBaru.length === 0) {
             riwayatBaru = [
@@ -480,9 +492,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           `${API_URL}/${tontonanAda.id}`,
           {
             method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-            },
+            headers: headersAuth,
             body: JSON.stringify(dataPerubahan),
           }
         );
@@ -548,9 +558,7 @@ export default function Tambah({ tontonan, setTontonan }) {
 
       const response = await fetch(API_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: headersAuth,
         body: JSON.stringify(itemBaru),
       });
 

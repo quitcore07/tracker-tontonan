@@ -1,7 +1,111 @@
 import express from "express";
 import pool from "../config/db.js";
+import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+// =====================================
+// MIDDLEWARE AUTENTIKASI
+// =====================================
+
+// Semua endpoint tontonan wajib login
+router.use(authMiddleware);
+
+// =====================================
+// VALIDASI TANGGAL
+// =====================================
+
+function tanggalValid(tanggal) {
+  if (tanggal === null || tanggal === undefined || tanggal === "") {
+    return true;
+  }
+
+  if (typeof tanggal !== "string") {
+    return false;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return false;
+  }
+
+  const date = new Date(`${tanggal}T00:00:00.000Z`);
+
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === tanggal
+  );
+}
+
+// =====================================
+// VALIDASI RIWAYAT TONTONAN
+// =====================================
+
+function validasiRiwayat(riwayat) {
+  if (!Array.isArray(riwayat)) {
+    return {
+      valid: false,
+      data: null,
+    };
+  }
+
+  const hasil = [];
+
+  for (const item of riwayat) {
+    // Mendukung data lama yang masih berupa tanggal
+    if (typeof item === "string") {
+      if (!tanggalValid(item)) {
+        return {
+          valid: false,
+          data: null,
+        };
+      }
+
+      hasil.push(item);
+      continue;
+    }
+
+    // Format riwayat baru
+    if (
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item)
+    ) {
+      return {
+        valid: false,
+        data: null,
+      };
+    }
+
+    const {
+      tontonanKe,
+      tanggalMulai,
+      tanggalSelesai,
+    } = item;
+
+    if (
+      !Number.isInteger(tontonanKe) ||
+      tontonanKe < 1 ||
+      !tanggalValid(tanggalMulai) ||
+      !tanggalValid(tanggalSelesai)
+    ) {
+      return {
+        valid: false,
+        data: null,
+      };
+    }
+
+    hasil.push({
+      tontonanKe,
+      tanggalMulai: tanggalMulai || null,
+      tanggalSelesai: tanggalSelesai || null,
+    });
+  }
+
+  return {
+    valid: true,
+    data: hasil,
+  };
+}
 
 // =====================================
 // FORMAT DATA DATABASE KE FRONTEND
@@ -19,7 +123,9 @@ function formatTontonan(row) {
     rating: Number(row.rating),
     catatan: row.catatan,
     tanggalInput: row.tanggal_input,
-    riwayatTonton: row.riwayat_tonton,
+    tanggalMulai: row.tanggal_mulai,
+    tanggalSelesai: row.tanggal_selesai,
+    riwayatTonton: row.riwayat_tonton || [],
     poster: row.poster,
     tmdbId: row.tmdb_id,
     createdAt: row.created_at,
@@ -27,13 +133,17 @@ function formatTontonan(row) {
 }
 
 // =====================================
-// GET - MENGAMBIL SEMUA TONTONAN
+// GET - MENGAMBIL SEMUA TONTONAN USER
 // =====================================
 
 router.get("/", async (req, res) => {
   try {
     const hasil = await pool.query(
-      "SELECT * FROM public.tontonan ORDER BY created_at DESC"
+      `SELECT *
+       FROM public.tontonan
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [req.user.id]
     );
 
     res.json({
@@ -66,8 +176,10 @@ router.get("/:id", async (req, res) => {
     }
 
     const hasil = await pool.query(
-      "SELECT * FROM public.tontonan WHERE id = $1",
-      [id]
+      `SELECT *
+       FROM public.tontonan
+       WHERE id = $1 AND user_id = $2`,
+      [id, req.user.id]
     );
 
     if (hasil.rows.length === 0) {
@@ -107,7 +219,8 @@ router.post("/", async (req, res) => {
       rating,
       catatan,
       tanggalInput,
-      tanggal,
+      tanggalMulai,
+      tanggalSelesai,
       riwayatTonton,
       poster,
       tmdbId,
@@ -120,13 +233,21 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const episodeValue = Number(episode) || 0;
-    const totalEpisodeValue = Number(totalEpisode) || 0;
-    const ratingValue = Number(rating) || 0;
+    const episodeValue =
+      episode === undefined ? 0 : Number(episode);
+
+    const totalEpisodeValue =
+      totalEpisode === undefined ? 0 : Number(totalEpisode);
+
+    const ratingValue =
+      rating === undefined ? 0 : Number(rating);
 
     if (
+      !Number.isInteger(episodeValue) ||
+      !Number.isInteger(totalEpisodeValue) ||
       episodeValue < 0 ||
       totalEpisodeValue < 0 ||
+      !Number.isFinite(ratingValue) ||
       ratingValue < 0 ||
       ratingValue > 5
     ) {
@@ -136,11 +257,20 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const tanggalValue = tanggalInput || tanggal || null;
+    const hasilValidasiRiwayat = validasiRiwayat(
+      riwayatTonton === undefined ? [] : riwayatTonton
+    );
 
-    const riwayatValue = Array.isArray(riwayatTonton)
-      ? JSON.stringify(riwayatTonton)
-      : "[]";
+    if (!hasilValidasiRiwayat.valid) {
+      return res.status(400).json({
+        success: false,
+        message: "Format riwayat tontonan tidak valid",
+      });
+    }
+
+    const riwayatValue = JSON.stringify(
+      hasilValidasiRiwayat.data
+    );
 
     const hasil = await pool.query(
       `INSERT INTO public.tontonan (
@@ -153,13 +283,16 @@ router.post("/", async (req, res) => {
         rating,
         catatan,
         tanggal_input,
+        tanggal_mulai,
+        tanggal_selesai,
         riwayat_tonton,
         poster,
-        tmdb_id
+        tmdb_id,
+        user_id
       )
       VALUES (
-        $1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10::jsonb, $11, $12
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12::jsonb, $13, $14, $15
       )
       RETURNING *`,
       [
@@ -171,10 +304,13 @@ router.post("/", async (req, res) => {
         totalEpisodeValue,
         ratingValue,
         catatan || "",
-        tanggalValue,
+        tanggalInput || null,
+        tanggalMulai || null,
+        tanggalSelesai || null,
         riwayatValue,
         poster || "",
         tmdbId || null,
+        req.user.id,
       ]
     );
 
@@ -218,7 +354,8 @@ router.put("/:id", async (req, res) => {
       rating: "rating",
       catatan: "catatan",
       tanggalInput: "tanggal_input",
-      tanggal: "tanggal_input",
+      tanggalMulai: "tanggal_mulai",
+      tanggalSelesai: "tanggal_selesai",
       riwayatTonton: "riwayat_tonton",
       poster: "poster",
       tmdbId: "tmdb_id",
@@ -234,17 +371,21 @@ router.put("/:id", async (req, res) => {
 
       let nilaiBaru = value;
 
+      // Validasi riwayat tontonan
       if (key === "riwayatTonton") {
-        if (!Array.isArray(value)) {
+        const hasilValidasi = validasiRiwayat(value);
+
+        if (!hasilValidasi.valid) {
           return res.status(400).json({
             success: false,
-            message: "Riwayat tontonan harus berupa array",
+            message: "Format riwayat tontonan tidak valid",
           });
         }
 
-        nilaiBaru = JSON.stringify(value);
+        nilaiBaru = JSON.stringify(hasilValidasi.data);
       }
 
+      // Validasi episode
       if (key === "episode" || key === "totalEpisode") {
         nilaiBaru = Number(value);
 
@@ -256,10 +397,15 @@ router.put("/:id", async (req, res) => {
         }
       }
 
+      // Validasi rating
       if (key === "rating") {
         nilaiBaru = Number(value);
 
-        if (!Number.isFinite(nilaiBaru) || nilaiBaru < 0 || nilaiBaru > 5) {
+        if (
+          !Number.isFinite(nilaiBaru) ||
+          nilaiBaru < 0 ||
+          nilaiBaru > 5
+        ) {
           return res.status(400).json({
             success: false,
             message: "Rating harus antara 0 sampai 5",
@@ -272,13 +418,9 @@ router.put("/:id", async (req, res) => {
       const nomorParameter = nilai.length;
 
       if (key === "riwayatTonton") {
-        perubahan.push(
-          `${kolom} = $${nomorParameter}::jsonb`
-        );
+        perubahan.push(`${kolom} = $${nomorParameter}::jsonb`);
       } else {
-        perubahan.push(
-          `${kolom} = $${nomorParameter}`
-        );
+        perubahan.push(`${kolom} = $${nomorParameter}`);
       }
     }
 
@@ -290,11 +432,16 @@ router.put("/:id", async (req, res) => {
     }
 
     nilai.push(id);
+    const parameterId = nilai.length;
+
+    nilai.push(req.user.id);
+    const parameterUser = nilai.length;
 
     const hasil = await pool.query(
       `UPDATE public.tontonan
        SET ${perubahan.join(", ")}
-       WHERE id = $${nilai.length}
+       WHERE id = $${parameterId}
+       AND user_id = $${parameterUser}
        RETURNING *`,
       nilai
     );
@@ -337,8 +484,10 @@ router.delete("/:id", async (req, res) => {
     }
 
     const hasil = await pool.query(
-      "DELETE FROM public.tontonan WHERE id = $1 RETURNING *",
-      [id]
+      `DELETE FROM public.tontonan
+       WHERE id = $1 AND user_id = $2
+       RETURNING *`,
+      [id, req.user.id]
     );
 
     if (hasil.rows.length === 0) {
