@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { daftarKategori } from "../data/tontonan";
 
 const API_URL = "http://localhost:5000/api/tontonan";
+const KEY = import.meta.env.VITE_TMDB_KEY;
 
 // =====================================
 // FUNGSI TANGGAL
@@ -38,6 +39,21 @@ function formatTanggal(tanggal) {
   });
 }
 
+// Versi pendek untuk chip riwayat, contoh: 12 Nov 2026
+function formatSingkat(tanggal) {
+  if (!tanggal) return "Belum diatur";
+
+  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
+
+  if (!tahun || !bulan || !hari) return "Belum diatur";
+
+  return new Date(tahun, bulan - 1, hari).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 function tanggalValid(tanggal) {
   if (!tanggal) return false;
 
@@ -52,6 +68,25 @@ function tanggalValid(tanggal) {
     hasil.getMonth() === bulan - 1 &&
     hasil.getDate() === hari
   );
+}
+
+// Lama menonton dari tanggal mulai sampai selesai
+function lamaTonton(mulai, selesai) {
+  if (!tanggalValid(mulai) || !tanggalValid(selesai)) return "";
+
+  const a = mulai.split("-").map(Number);
+  const b = selesai.split("-").map(Number);
+
+  const hari = Math.round(
+    (new Date(b[0], b[1] - 1, b[2]) - new Date(a[0], a[1] - 1, a[2])) /
+      86400000
+  );
+
+  if (hari < 0) return "";
+
+  return hari === 0
+    ? "Selesai di hari yang sama"
+    : `Selesai dalam ${hari} hari`;
 }
 
 // =====================================
@@ -169,7 +204,6 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   const [filter, setFilter] = useState("Semua");
 
   const [riwayatTerbuka, setRiwayatTerbuka] = useState({});
-  const [siklusTerbuka, setSiklusTerbuka] = useState(null);
 
   const [editTanggal, setEditTanggal] = useState(null);
   const [tanggalBaru, setTanggalBaru] = useState("");
@@ -182,6 +216,8 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   const [ketikan, setKetikan] = useState("");
 
   const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
+
+  const [tahunRilis, setTahunRilis] = useState({});
 
   const hariIni = tanggalHariIni();
 
@@ -217,6 +253,76 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
       (filter === "Semua" || filter === k) &&
       riwayat.some((t) => t.kategori === k)
   );
+
+  // =====================================
+  // AMBIL TAHUN RILIS DARI TMDB
+  // =====================================
+
+  const daftarKey = riwayat
+    .filter((t) => t.tmdbId)
+    .map((t) => `${t.tmdbId}-${t.format}`)
+    .join("|");
+
+  useEffect(() => {
+    let aktif = true;
+
+    async function ambilTahunRilis() {
+      if (!KEY || !daftarKey) return;
+
+      const daftarUnik = [
+        ...new Map(
+          riwayat
+            .filter((t) => t.tmdbId)
+            .map((t) => [`${t.tmdbId}-${t.format}`, t])
+        ).values(),
+      ];
+
+      const hasil = {};
+
+      await Promise.all(
+        daftarUnik.map(async (t) => {
+          try {
+            const jenis = t.format === "Film" ? "movie" : "tv";
+
+            const response = await fetch(
+              `https://api.themoviedb.org/3/${jenis}/${t.tmdbId}?api_key=${KEY}&language=id-ID`
+            );
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            const tanggal =
+              jenis === "movie"
+                ? data.release_date
+                : data.first_air_date;
+
+            if (tanggal) {
+              hasil[`${t.tmdbId}-${t.format}`] = tanggal.slice(0, 4);
+            }
+          } catch (error) {
+            console.error(
+              `Gagal mengambil tahun rilis ${t.judul}:`,
+              error
+            );
+          }
+        })
+      );
+
+      if (aktif) {
+        setTahunRilis((sebelumnya) => ({
+          ...sebelumnya,
+          ...hasil,
+        }));
+      }
+    }
+
+    ambilTahunRilis();
+
+    return () => {
+      aktif = false;
+    };
+  }, [daftarKey]);
 
   function ambilRiwayat(t) {
     if (Array.isArray(t.riwayatTonton) && t.riwayatTonton.length > 0) {
@@ -311,7 +417,7 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   }
 
   // =====================================
-  // ACCORDION
+  // BUKA TUTUP RIWAYAT
   // =====================================
 
   function toggleRiwayat(id) {
@@ -323,23 +429,9 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
     }));
 
     if (!akanDibuka) {
-      setSiklusTerbuka(null);
       setEditTanggal(null);
       setTanggalBaru("");
     }
-  }
-
-  function toggleSiklus(id, index) {
-    setSiklusTerbuka((sebelumnya) => {
-      if (sebelumnya?.id === id && sebelumnya?.index === index) {
-        return null;
-      }
-
-      return { id, index };
-    });
-
-    setEditTanggal(null);
-    setTanggalBaru("");
   }
 
   // =====================================
@@ -355,7 +447,17 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
   // =====================================
 
   function bukaEditTanggal(id, index, field, tanggal) {
-    setSiklusTerbuka({ id, index });
+    // Klik chip yang sama sekali lagi = tutup editor
+    if (
+      editTanggal?.id === id &&
+      editTanggal?.index === index &&
+      editTanggal?.field === field
+    ) {
+      setEditTanggal(null);
+      setTanggalBaru("");
+      return;
+    }
+
     setEditTanggal({ id, index, field });
     setTanggalBaru(tanggal || hariIni);
   }
@@ -397,7 +499,7 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
 
     setEditTanggal(null);
     setTanggalBaru("");
-    toast.success("Tanggal siklus berhasil diperbarui.");
+    toast.success("Tanggal berhasil diperbarui.");
   }
 
   // =====================================
@@ -434,7 +536,6 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
 
     if (!berhasil) return;
 
-    setSiklusTerbuka(null);
     setEditTanggal(null);
     setTanggalBaru("");
     toast.success("Siklus tontonan berhasil dihapus.");
@@ -492,7 +593,6 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
       ...sebelumnya,
       [id]: false,
     }));
-    setSiklusTerbuka(null);
 
     toast.success("Tontonan ulang berhasil dimulai.", {
       description: `${data.judul} sekarang masuk ke Progres Tontonan.`,
@@ -717,13 +817,13 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
               {daftarJudul.map((t, nomor) => {
                 const daftarSiklus = ambilRiwayat(t);
                 const jumlahTonton = daftarSiklus.length;
+                const terakhir =
+                  daftarSiklus[jumlahTonton - 1]?.tanggalSelesai || null;
 
                 const panelTerbuka = Boolean(riwayatTerbuka[t.id]);
 
                 const tanggalRilis = ambilTanggalRilis(t);
-                const tahunRilis = tanggalRilis
-                  ? tanggalRilis.slice(0, 4)
-                  : "";
+                const tahun = tahunRilis[`${t.tmdbId}-${t.format}`];
 
                 return (
                   <article
@@ -771,7 +871,7 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
                         </h4>
 
                         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-400">
-                          {tahunRilis && <span>{tahunRilis}</span>}
+                          {tahun && <span>{tahun}</span>}
                           <span>{t.kategori || "Kategori tidak tersedia"}</span>
                         </div>
 
@@ -826,259 +926,189 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
                       </div>
                     </div>
 
-                    {/* RIWAYAT TONTONAN */}
-                    <div className="mx-3 mb-3 sm:mx-4">
+                    {/* RIWAYAT TONTONAN: strip tipis + timeline */}
+                    <div className="border-t border-neutral-800">
                       <button
                         type="button"
                         onClick={() => toggleRiwayat(t.id)}
                         aria-expanded={panelTerbuka}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 px-3 py-3 text-left transition hover:border-red-500/40 hover:bg-neutral-800/50"
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white/5"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-sm">
-                            📅
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
+
+                          <span className="text-xs font-bold text-neutral-100">
+                            Riwayat
                           </span>
 
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-neutral-100">
-                              Riwayat Tontonan
-                            </p>
-                            <p className="mt-0.5 text-[10px] text-neutral-500">
-                              {jumlahTonton} kali ditonton
-                            </p>
-                          </div>
+                          <span className="shrink-0 rounded-full bg-neutral-800 px-2 py-0.5 text-[10px] font-semibold text-neutral-300">
+                            {jumlahTonton}× ditonton
+                          </span>
+
+                          {terakhir && (
+                            <span className="hidden min-w-0 truncate text-[10px] text-neutral-500 sm:inline">
+                              Terakhir {formatSingkat(terakhir)}
+                            </span>
+                          )}
                         </div>
 
                         <span
-                          className={`shrink-0 text-xs text-neutral-400 transition-transform duration-300 ${
+                          className={`shrink-0 text-sm text-neutral-400 transition-transform duration-300 ${
                             panelTerbuka ? "rotate-180" : ""
                           }`}
                         >
-                          ▼
+                          ▾
                         </span>
                       </button>
 
                       {panelTerbuka && (
-                        <div className="mt-2 rounded-xl border border-neutral-800 bg-neutral-950/50 p-3">
-                          <div className="mb-3 flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-bold text-neutral-200">
-                                Daftar siklus
-                              </p>
-                              <p className="mt-1 text-[10px] text-neutral-500">
-                                Pilih siklus untuk melihat tanggalnya.
-                              </p>
-                            </div>
+                        <div className="bg-black/20 px-4 pb-4 pt-3">
+                          <div className="max-h-45 overflow-y-auto overscroll-contain pl-2 pr-1 [scrollbar-color:#525252_transparent] [scrollbar-width:thin]">
+                            <ol className="relative ml-1 space-y-5 border-l border-neutral-700 pl-5">
+                              {daftarSiklus.map((siklus, index) => {
+                                const sedangEdit =
+                                  editTanggal?.id === t.id &&
+                                  editTanggal?.index === index;
 
-                            <span className="shrink-0 rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-bold text-red-400">
-                              {jumlahTonton} kali
-                            </span>
-                          </div>
+                                const lama = lamaTonton(
+                                  siklus.tanggalMulai,
+                                  siklus.tanggalSelesai
+                                );
 
-                          <div className="max-h-[150px] space-y-2 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:#525252_#171717] [scrollbar-width:thin]">
-                            {daftarSiklus.map((siklus, index) => {
-                              const sedangTerbuka =
-                                siklusTerbuka?.id === t.id &&
-                                siklusTerbuka?.index === index;
+                                const gayaChip = (field) =>
+                                  `rounded-full border px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                                    sedangEdit && editTanggal.field === field
+                                      ? "border-red-500 bg-red-500/10 text-white"
+                                      : "border-neutral-700 text-neutral-300 hover:border-red-500/60"
+                                  }`;
 
-                              const sedangEdit =
-                                editTanggal?.id === t.id &&
-                                editTanggal?.index === index;
-
-                              const labelSiklus =
-                                index === 0 ? "WATCH" : "REWATCH";
-
-                              return (
-                                <div
-                                  key={`${t.id}-${index}`}
-                                  className="shrink-0 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleSiklus(t.id, index)}
-                                    aria-expanded={sedangTerbuka}
-                                    className="flex min-h-[42px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-800/70"
+                                return (
+                                  <li
+                                    key={`${t.id}-${index}`}
+                                    className="relative"
                                   >
-                                    <div className="flex min-w-0 items-center gap-2.5">
-                                      <span
-                                        className={`shrink-0 rounded-md px-2 py-1 text-[9px] font-extrabold tracking-wider ${
-                                          index === 0
-                                            ? "bg-green-500/10 text-green-400"
-                                            : "bg-red-500/10 text-red-400"
-                                        }`}
-                                      >
-                                        {labelSiklus}
-                                      </span>
-
-                                      <span className="truncate text-xs font-semibold text-neutral-200">
-                                        {index === 0
-                                          ? "Tontonan pertama"
-                                          : `Tonton ulang ke-${siklus.tontonanKe}`}
-                                      </span>
-                                    </div>
-
                                     <span
-                                      className={`shrink-0 text-[11px] text-neutral-500 transition-transform ${
-                                        sedangTerbuka ? "rotate-180" : ""
+                                      className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-neutral-900 ${
+                                        index === 0
+                                          ? "bg-green-500"
+                                          : "bg-red-500"
                                       }`}
-                                    >
-                                      ▼
-                                    </span>
-                                  </button>
+                                    />
 
-                                  {/* DETAIL SIKLUS */}
-                                  {sedangTerbuka && (
-                                    <div className="border-t border-neutral-800 px-3 py-3">
-                                      {/* TANGGAL MULAI */}
-                                      <div className="mb-4">
-                                        <div className="mb-1 flex items-center justify-between gap-2">
-                                          <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                                            Tanggal mulai
-                                          </p>
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-bold text-neutral-100">
+                                          {index === 0
+                                            ? "Tontonan pertama"
+                                            : `Tonton ulang ke-${siklus.tontonanKe}`}
+                                        </p>
 
-                                          {!sedangEdit && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                bukaEditTanggal(
-                                                  t.id,
-                                                  index,
-                                                  "tanggalMulai",
-                                                  siklus.tanggalMulai
-                                                )
-                                              }
-                                              className="text-[10px] font-semibold text-red-400 hover:text-red-300"
-                                            >
-                                              Edit
-                                            </button>
-                                          )}
-                                        </div>
-
-                                        {sedangEdit &&
-                                        editTanggal.field === "tanggalMulai" ? (
-                                          <div>
-                                            <InputTanggal
-                                              value={tanggalBaru}
-                                              onChange={setTanggalBaru}
-                                              tanggalMinimal={tanggalRilis}
-                                            />
-
-                                            <div className="mt-2 flex gap-2">
-                                              <button
-                                                type="button"
-                                                onClick={simpanEditTanggal}
-                                                disabled={sedangMenyimpan}
-                                                className={tombolMerah}
-                                              >
-                                                Simpan
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setEditTanggal(null);
-                                                  setTanggalBaru("");
-                                                }}
-                                                className={tombolAbu}
-                                              >
-                                                Batal
-                                              </button>
-                                            </div>
-                                          </div>
-                                        ) : (
-                                          <p className="text-xs text-neutral-300">
-                                            {formatTanggal(siklus.tanggalMulai)}
+                                        {lama && (
+                                          <p className="mt-0.5 text-[10px] text-neutral-500">
+                                            {lama}
                                           </p>
                                         )}
                                       </div>
 
-                                      {/* TANGGAL SELESAI */}
-                                      <div className="mb-3">
-                                        <div className="mb-1 flex items-center justify-between gap-2">
-                                          <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-                                            Tanggal selesai
-                                          </p>
-
-                                          {!sedangEdit && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                bukaEditTanggal(
-                                                  t.id,
-                                                  index,
-                                                  "tanggalSelesai",
-                                                  siklus.tanggalSelesai
-                                                )
-                                              }
-                                              className="text-[10px] font-semibold text-red-400 hover:text-red-300"
-                                            >
-                                              Edit
-                                            </button>
-                                          )}
-                                        </div>
-
-                                        {sedangEdit &&
-                                        editTanggal.field === "tanggalSelesai" ? (
-                                          <div>
-                                            <InputTanggal
-                                              value={tanggalBaru}
-                                              onChange={setTanggalBaru}
-                                              tanggalMinimal={tanggalRilis}
-                                            />
-
-                                            <div className="mt-2 flex gap-2">
-                                              <button
-                                                type="button"
-                                                onClick={simpanEditTanggal}
-                                                disabled={sedangMenyimpan}
-                                                className={tombolMerah}
-                                              >
-                                                Simpan
-                                              </button>
-
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setEditTanggal(null);
-                                                  setTanggalBaru("");
-                                                }}
-                                                className={tombolAbu}
-                                              >
-                                                Batal
-                                              </button>
-                                            </div>
-                                          </div>
-                                        ) : (
-                                          <p className="text-xs text-neutral-300">
-                                            {formatTanggal(siklus.tanggalSelesai)}
-                                          </p>
-                                        )}
-                                      </div>
-
-                                      {!sedangEdit && (
+                                      {jumlahTonton > 1 && !sedangEdit && (
                                         <button
                                           type="button"
                                           disabled={sedangMenyimpan}
                                           onClick={() =>
                                             hapusSiklus(t.id, index)
                                           }
-                                          className="mt-1 text-[10px] font-semibold text-red-400 transition hover:text-red-300"
+                                          className="shrink-0 text-[10px] font-semibold text-neutral-500 transition hover:text-red-400"
                                         >
-                                          Hapus siklus ini
+                                          Hapus
                                         </button>
                                       )}
                                     </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
 
-                          {jumlahTonton > 3 && (
-                            <p className="mt-2 text-center text-[10px] text-neutral-500">
-                              Scroll untuk melihat {jumlahTonton - 3} siklus lainnya.
-                            </p>
-                          )}
+                                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          bukaEditTanggal(
+                                            t.id,
+                                            index,
+                                            "tanggalMulai",
+                                            siklus.tanggalMulai
+                                          )
+                                        }
+                                        className={gayaChip("tanggalMulai")}
+                                      >
+                                        <span className="mr-1.5 text-neutral-500">
+                                          Mulai
+                                        </span>
+                                        {formatSingkat(siklus.tanggalMulai)} ✎
+                                      </button>
+
+                                      <span className="text-xs text-neutral-600">
+                                        →
+                                      </span>
+
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          bukaEditTanggal(
+                                            t.id,
+                                            index,
+                                            "tanggalSelesai",
+                                            siklus.tanggalSelesai
+                                          )
+                                        }
+                                        className={gayaChip("tanggalSelesai")}
+                                      >
+                                        <span className="mr-1.5 text-neutral-500">
+                                          Selesai
+                                        </span>
+                                        {formatSingkat(siklus.tanggalSelesai)} ✎
+                                      </button>
+                                    </div>
+
+                                    {/* EDITOR TANGGAL */}
+                                    {sedangEdit && (
+                                      <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3">
+                                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                                          {editTanggal.field === "tanggalMulai"
+                                            ? "Tanggal mulai"
+                                            : "Tanggal selesai"}
+                                        </p>
+
+                                        <InputTanggal
+                                          value={tanggalBaru}
+                                          onChange={setTanggalBaru}
+                                          tanggalMinimal={tanggalRilis}
+                                        />
+
+                                        <div className="mt-2 flex gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={simpanEditTanggal}
+                                            disabled={sedangMenyimpan}
+                                            className={tombolMerah}
+                                          >
+                                            Simpan
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setEditTanggal(null);
+                                              setTanggalBaru("");
+                                            }}
+                                            className={tombolAbu}
+                                          >
+                                            Batal
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          </div>
                         </div>
                       )}
                     </div>

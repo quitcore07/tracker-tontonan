@@ -1,10 +1,13 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { daftarKategori } from "../data/tontonan";
+
+const KEY = import.meta.env.VITE_TMDB_KEY;
 
 export default function Watchlist({ tontonan, setTontonan }) {
   const [kategori, setKategori] = useState("Semua");
   const [idKonfirmasi, setIdKonfirmasi] = useState(null);
+  const [menghapus, setMenghapus] = useState(false);
+  const [tahunRilis, setTahunRilis] = useState({});
 
   // Watchlist hanya menampilkan tontonan berstatus Mau ditonton.
   const daftarWatchlist = tontonan.filter(
@@ -17,20 +20,103 @@ export default function Watchlist({ tontonan, setTontonan }) {
       ? daftarWatchlist
       : daftarWatchlist.filter((t) => t.kategori === kategori);
 
+  // Penanda agar request TMDB tidak diulang setiap render.
+  const daftarKey = daftarWatchlist
+    .filter((t) => t.tmdbId)
+    .map((t) => `${t.tmdbId}-${t.format}`)
+    .join("|");
+
+  // Mengambil tahun rilis langsung dari TMDB.
+  useEffect(() => {
+    let aktif = true;
+
+    async function ambilTahunRilis() {
+      if (!KEY || !daftarKey) return;
+
+      const daftarUnik = [
+        ...new Map(
+          daftarWatchlist
+            .filter((t) => t.tmdbId)
+            .map((t) => [`${t.tmdbId}-${t.format}`, t])
+        ).values(),
+      ];
+
+      const hasil = {};
+
+      await Promise.all(
+        daftarUnik.map(async (t) => {
+          try {
+            const jenis = t.format === "Film" ? "movie" : "tv";
+
+            const response = await fetch(
+              `https://api.themoviedb.org/3/${jenis}/${t.tmdbId}?api_key=${KEY}&language=id-ID`
+            );
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            const tanggal =
+              jenis === "movie"
+                ? data.release_date
+                : data.first_air_date;
+
+            if (tanggal) {
+              hasil[`${t.tmdbId}-${t.format}`] =
+                tanggal.slice(0, 4);
+            }
+          } catch (error) {
+            console.error(
+              `Gagal mengambil tahun rilis ${t.judul}:`,
+              error
+            );
+          }
+        })
+      );
+
+      if (aktif) {
+        setTahunRilis((sebelumnya) => ({
+          ...sebelumnya,
+          ...hasil,
+        }));
+      }
+    }
+
+    ambilTahunRilis();
+
+    return () => {
+      aktif = false;
+    };
+  }, [daftarKey]);
+
   // Menghapus tontonan dari database.
   async function hapus(id) {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      alert("Silakan login terlebih dahulu.");
+      return;
+    }
+
+    setMenghapus(true);
+
     try {
       const response = await fetch(
         `http://localhost:5000/api/tontonan/${id}`,
         {
           method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
       );
 
       const hasil = await response.json();
 
       if (!response.ok || !hasil.success) {
-        throw new Error(hasil.message || "Gagal menghapus tontonan.");
+        throw new Error(
+          hasil.message || "Gagal menghapus tontonan."
+        );
       }
 
       setTontonan((sebelumnya) =>
@@ -41,6 +127,8 @@ export default function Watchlist({ tontonan, setTontonan }) {
     } catch (error) {
       console.error("Gagal menghapus tontonan:", error);
       alert("Gagal menghapus tontonan. Coba lagi.");
+    } finally {
+      setMenghapus(false);
     }
   }
 
@@ -145,7 +233,20 @@ export default function Watchlist({ tontonan, setTontonan }) {
 
                   <p className="mt-1 text-xs text-neutral-500">
                     {t.kategori}
+                    {tahunRilis[`${t.tmdbId}-${t.format}`]
+                      ? ` • ${tahunRilis[`${t.tmdbId}-${t.format}`]}`
+                      : ""}
                   </p>
+
+                  {/* Episode untuk Serial */}
+                  {t.format === "Serial" && (
+                    <p className="mt-2 text-xs font-medium text-neutral-400">
+                      Mulai dari episode:{" "}
+                      <span className="font-bold text-red-400">
+                        {Number(t.episode) || 0}
+                      </span>
+                    </p>
+                  )}
 
                   {t.catatan && (
                     <p className="mt-2 line-clamp-2 text-xs text-neutral-400">
@@ -164,15 +265,17 @@ export default function Watchlist({ tontonan, setTontonan }) {
                         <button
                           type="button"
                           onClick={() => hapus(t.id)}
-                          className="flex-1 rounded-full bg-red-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-700"
+                          disabled={menghapus}
+                          className="flex-1 rounded-full bg-red-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Ya, hapus
+                          {menghapus ? "Menghapus..." : "Ya, hapus"}
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setIdKonfirmasi(null)}
-                          className="flex-1 rounded-full bg-neutral-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-neutral-600"
+                          disabled={menghapus}
+                          className="flex-1 rounded-full bg-neutral-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-neutral-600 disabled:opacity-50"
                         >
                           Batal
                         </button>

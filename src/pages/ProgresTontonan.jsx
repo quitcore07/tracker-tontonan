@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 
 const API_URL = "http://localhost:5000/api/tontonan";
+const KEY = import.meta.env.VITE_TMDB_KEY;
 
 function tanggalHariIni() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -14,10 +14,82 @@ function tanggalHariIni() {
 export default function ProgresTontonan({ tontonan, setTontonan }) {
   const [menyimpan, setMenyimpan] = useState([]);
   const [inputEpisode, setInputEpisode] = useState({});
+  const [tahunRilis, setTahunRilis] = useState({});
 
   const daftarProgres = tontonan.filter(
     (t) => t.status === "Sedang ditonton"
   );
+
+  // =====================================
+  // MENGAMBIL TAHUN RILIS DARI TMDB
+  // =====================================
+
+  const daftarKey = daftarProgres
+    .filter((t) => t.tmdbId)
+    .map((t) => `${t.tmdbId}-${t.format}`)
+    .join("|");
+
+  useEffect(() => {
+    let aktif = true;
+
+    async function ambilTahunRilis() {
+      if (!KEY || !daftarKey) return;
+
+      const daftarUnik = [
+        ...new Map(
+          daftarProgres
+            .filter((t) => t.tmdbId)
+            .map((t) => [`${t.tmdbId}-${t.format}`, t])
+        ).values(),
+      ];
+
+      const hasil = {};
+
+      await Promise.all(
+        daftarUnik.map(async (t) => {
+          try {
+            const jenis = t.format === "Film" ? "movie" : "tv";
+
+            const response = await fetch(
+              `https://api.themoviedb.org/3/${jenis}/${t.tmdbId}?api_key=${KEY}&language=id-ID`
+            );
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            const tanggal =
+              jenis === "movie"
+                ? data.release_date
+                : data.first_air_date;
+
+            if (tanggal) {
+              hasil[`${t.tmdbId}-${t.format}`] =
+                tanggal.slice(0, 4);
+            }
+          } catch (error) {
+            console.error(
+              `Gagal mengambil tahun rilis ${t.judul}:`,
+              error
+            );
+          }
+        })
+      );
+
+      if (aktif) {
+        setTahunRilis((sebelumnya) => ({
+          ...sebelumnya,
+          ...hasil,
+        }));
+      }
+    }
+
+    ambilTahunRilis();
+
+    return () => {
+      aktif = false;
+    };
+  }, [daftarKey]);
 
   // =====================================
   // MENGAMBIL TOKEN LOGIN
@@ -156,7 +228,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     }
 
     const yakin = window.confirm(
-      `Tandai "${t.judul}" sebagai selesai ditonton?`
+      `Apakah kamu yakin ingin menandai "${t.judul}" sebagai selesai ditonton?`
     );
 
     if (!yakin) return;
@@ -181,11 +253,6 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
       maks > 0
         ? Math.min(episode + 1, maks)
         : episode + 1;
-
-    if (maks > 0 && episodeBaru >= maks) {
-      tandaiSelesai(t, episodeBaru);
-      return;
-    }
 
     setInputEpisode((sebelumnya) => ({
       ...sebelumnya,
@@ -224,11 +291,6 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     }));
 
     if (episodeBaru === Number(t.episode || 0)) return;
-
-    if (maks > 0 && episodeBaru >= maks) {
-      tandaiSelesai(t, episodeBaru);
-      return;
-    }
 
     ubah(t.id, { episode: episodeBaru });
   }
@@ -311,7 +373,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     "rounded-full bg-neutral-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
   const tombolSelesai =
-    "rounded-full border border-green-500 px-5 py-2.5 text-sm font-semibold text-green-400 transition hover:bg-green-500 hover:text-black active:scale-95";
+    "rounded-full border border-green-500 px-5 py-2.5 text-sm font-semibold text-green-400 transition hover:bg-green-500 hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-50";
 
   const tombolHapus =
     "rounded-full border border-red-500/50 px-5 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95";
@@ -356,20 +418,21 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
           const episode = Math.max(Number(t.episode) || 0, 0);
           const maks = Number(t.totalEpisode) || 0;
 
-          const mencapaiBatas = maks > 0 && episode >= maks;
+          const mencapaiBatas =
+            maks > 0 && episode >= maks;
 
           const persen =
             maks > 0
               ? Math.min((episode / maks) * 100, 100)
               : 0;
 
-          const terkunci =
-            format === "Serial" && !mencapaiBatas;
-
           const sedangMenyimpan = menyimpan.includes(t.id);
 
           const nilaiInput =
             inputEpisode[t.id] ?? String(episode);
+
+          const tahun =
+            tahunRilis[`${t.tmdbId}-${t.format}`];
 
           return (
             <article
@@ -408,6 +471,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                         className="bg-neutral-800 text-neutral-300"
                       >
                         {t.kategori || "Lainnya"}
+                        {tahun ? ` • ${tahun}` : ""}
                       </Badge>
 
                       <Badge className="bg-red-500/10 text-red-400">
@@ -497,11 +561,30 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
                         {maks > 0 ? (
                           <div className="mt-3">
-                            <Progress value={persen} />
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-800">
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  mencapaiBatas
+                                    ? "bg-green-500"
+                                    : "bg-red-500"
+                                }`}
+                                style={{ width: `${persen}%` }}
+                              />
+                            </div>
 
-                            <p className="mt-1.5 text-xs text-neutral-500">
-                              {Math.round(persen)}% selesai
-                            </p>
+                            <div className="mt-1.5 flex items-center justify-between">
+                              <p
+                                className={`text-xs ${
+                                  mencapaiBatas
+                                    ? "font-semibold text-green-400"
+                                    : "text-neutral-500"
+                                }`}
+                              >
+                                {mencapaiBatas
+                                  ? "Lengkap"
+                                  : `${Math.round(persen)}% selesai`}
+                              </p>
+                            </div>
                           </div>
                         ) : (
                           <p className="mt-2 text-xs text-yellow-500">
@@ -531,7 +614,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                           onClick={() => tambahEpisode(t)}
                           className={tombolMerah}
                         >
-                          + Episode
+                          + Tambah Episode
                         </button>
 
                         <button
@@ -563,23 +646,16 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       </>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => tandaiSelesai(t)}
-                      disabled={terkunci || sedangMenyimpan}
-                      title={
-                        terkunci
-                          ? "Selesaikan semua episode terlebih dahulu."
-                          : "Tandai selesai"
-                      }
-                      className={
-                        terkunci || sedangMenyimpan
-                          ? "cursor-not-allowed rounded-full border border-neutral-700 px-5 py-2.5 text-sm font-semibold text-neutral-500"
-                          : tombolSelesai
-                      }
-                    >
-                      Tandai Selesai
-                    </button>
+                    {(format !== "Serial" || mencapaiBatas) && (
+                      <button
+                        type="button"
+                        onClick={() => tandaiSelesai(t)}
+                        disabled={sedangMenyimpan}
+                        className={tombolSelesai}
+                      >
+                        Tandai Selesai
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -590,12 +666,6 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       {sedangMenyimpan ? "Memproses..." : "Hapus"}
                     </button>
                   </div>
-
-                  {terkunci && (
-                    <p className="mt-3 rounded-2xl border border-red-500/30 bg-red-950/20 px-4 py-3 text-xs leading-relaxed text-red-400">
-                      Selesaikan sampai episode {maks || "terakhir"} untuk membuka tombol Tandai Selesai.
-                    </p>
-                  )}
                 </div>
               </div>
             </article>
