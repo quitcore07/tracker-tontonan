@@ -1,33 +1,75 @@
 import { Link } from "react-router";
 
-const langkah = [
+const menu = [
   {
     nomor: "01",
-    judul: "Cari ide tontonan",
-    isi: "Lihat rekomendasi film, serial, anime, dan animasi dari berbagai negara lewat menu Rekomendasi.",
-    tujuan: "/rekomendasi",
-    tombol: "Buka Rekomendasi",
+    judul: "Beranda",
+    isi: "Halaman utama untuk mengenal Tracker Tontonan dan mengakses berbagai fitur.",
+    tujuan: "/",
+    tombol: "Buka Beranda",
   },
   {
     nomor: "02",
-    judul: "Catat judulnya",
-    isi: "Cari judul lewat menu Catat Tontonan, pilih statusnya, lalu simpan. Poster dan kategori terisi otomatis dari TMDB.",
+    judul: "Rekomendasi",
+    isi: "Temukan rekomendasi film, serial, anime, dan animasi berdasarkan kategori. Klik poster untuk membaca sinopsis.",
+    tujuan: "/rekomendasi",
+    tombol: "Lihat Rekomendasi",
+  },
+  {
+    nomor: "03",
+    judul: "Login & Register",
+    isi: "Buat akun atau masuk untuk menyimpan dan mengelola daftar tontonan pribadi.",
+    tujuan: "/login",
+    tombol: "Masuk / Daftar",
+  },
+  {
+    nomor: "04",
+    judul: "Cari Tontonan",
+    isi: "Cari judul film atau serial melalui TMDB dan lihat informasi tontonan.",
+    tujuan: "/cari",
+    tombol: "Cari Sekarang",
+  },
+  {
+    nomor: "05",
+    judul: "Tambah Judul",
+    isi: "Catat tontonan baru dengan memilih kategori, format, dan status tontonan.",
     tujuan: "/tambah",
     tombol: "Catat Tontonan",
   },
   {
-    nomor: "03",
-    judul: "Pantau progresnya",
-    isi: "Lihat daftarmu di Watchlist, lalu catat posisi terakhir tontonanmu di Progres Tontonan.",
-    tujuan: "/progres",
-    tombol: "Buka Progres",
+    nomor: "06",
+    judul: "Watchlist",
+    isi: "Kelola daftar film dan serial yang ingin ditonton atau sedang diikuti.",
+    tujuan: "/daftar",
+    tombol: "Buka Watchlist",
   },
   {
-    nomor: "04",
-    judul: "Lihat ringkasannya",
-    isi: "Statistik Saya merangkum jumlah tontonanmu berdasarkan status dan kategori.",
+    nomor: "07",
+    judul: "Progres Tontonan",
+    isi: "Perbarui episode dan pantau perkembangan tontonan yang sedang berlangsung.",
+    tujuan: "/progres",
+    tombol: "Lihat Progres",
+  },
+  {
+    nomor: "08",
+    judul: "Sudah Ditonton",
+    isi: "Lihat tontonan yang telah selesai, rating, serta riwayat tontonan ulang.",
+    tujuan: "/riwayat",
+    tombol: "Lihat Riwayat",
+  },
+  {
+    nomor: "09",
+    judul: "Statistik Saya",
+    isi: "Lihat rangkuman aktivitas dan statistik tontonan pribadi.",
     tujuan: "/statistik",
-    tombol: "Buka Statistik",
+    tombol: "Lihat Statistik",
+  },
+  {
+    nomor: "10",
+    judul: "Cara Pakai",
+    isi: "Panduan singkat untuk memahami fitur dan penggunaan aplikasi.",
+    tujuan: "/tentang",
+    tombol: "Buka Panduan",
   },
 ];
 
@@ -55,19 +97,29 @@ const alurStatus = [
 const tips = [
   {
     judul: "Batas episode otomatis",
-    isi: "Untuk serial yang dipilih dari TMDB, jumlah episode tidak bisa melebihi total episode aslinya.",
+    isi: "Jumlah episode serial tidak bisa melebihi total episode dari TMDB.",
   },
   {
     judul: "Ketik langsung",
-    isi: "Di halaman Catat Tontonan, jumlah episode bisa diketik langsung tanpa klik tombol + berkali-kali.",
+    isi: "Jumlah episode bisa diketik langsung tanpa menekan tombol tambah berkali-kali.",
   },
   {
-    judul: "Tersimpan otomatis",
-    isi: "Datamu disimpan di browser ini, jadi tidak hilang saat halaman ditutup.",
+    judul: "Data tersimpan aman",
+    isi: "Data disimpan di PostgreSQL dan terhubung dengan akun masing-masing.",
   },
 ];
 
-const teknologi = ["React", "Vite", "Tailwind CSS", "React Router", "TMDB API"];
+const teknologi = [
+  "React",
+  "Vite",
+  "Tailwind CSS",
+  "React Router",
+  "Node.js",
+  "Express.js",
+  "PostgreSQL",
+  "JWT Authentication",
+  "TMDB API",
+];
 
 export default function Tentang() {
   return (
@@ -83,66 +135,61 @@ export default function Tentang() {
         </h2>
 
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-300 sm:text-base">
-          Tracker Tontonan adalah website watchlist pribadi untuk mencatat
-          film, series, anime, dan animasi yang ingin, sedang, atau sudah
-          kamu tonton.
+          Tracker Tontonan adalah website watchlist pribadi untuk
+          mencatat dan mengelola film, serial, anime, serta animasi
+          yang ingin, sedang, atau sudah kamu tonton.
         </p>
       </div>
 
-      {/* Langkah-langkah */}
+      {/* Daftar Menu */}
       <section className="mb-14">
-        <h3 className="mb-6 text-xl font-black text-white">
-          Mulai dalam 4 langkah
+        <h3 className="mb-2 text-xl font-black text-white">
+          Kenali Setiap Menu
         </h3>
 
-        <ol>
-          {langkah.map((item, nomor) => {
-            const terakhir = nomor === langkah.length - 1;
+        <p className="mb-6 text-sm text-neutral-400">
+          Pilih menu untuk mengetahui fungsinya atau langsung membukanya.
+        </p>
 
-            return (
-              <li key={item.nomor} className="relative pb-6 pl-16 last:pb-0">
-                {/* Garis penghubung */}
-                {!terakhir && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-[21px] top-11 w-px bg-neutral-800"
-                  />
-                )}
-
-                {/* Nomor */}
-                <span className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full bg-red-600 text-sm font-black text-white shadow-lg shadow-red-950/40">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {menu.map((item) => (
+            <div
+              key={item.nomor}
+              className="group rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-xs font-black text-red-400">
                   {item.nomor}
                 </span>
 
-                <div className="group rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10">
-                  <h4 className="text-lg font-black text-white">
-                    {item.judul}
-                  </h4>
+                <h4 className="text-base font-black text-white">
+                  {item.judul}
+                </h4>
+              </div>
 
-                  <p className="mt-1.5 text-sm leading-relaxed text-neutral-400">
-                    {item.isi}
-                  </p>
+              <p className="mt-3 min-h-10 text-sm leading-relaxed text-neutral-400">
+                {item.isi}
+              </p>
 
-                  <Link
-                    to={item.tujuan}
-                    className="mt-4 inline-block rounded-full border border-red-500/40 px-4 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95"
-                  >
-                    {item.tombol} →
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+              <Link
+                to={item.tujuan}
+                className="mt-4 inline-block rounded-full border border-red-500/40 px-4 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95"
+              >
+                {item.tombol} →
+              </Link>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* Alur status */}
+      {/* Alur Status */}
       <section className="mb-14">
-        <h3 className="text-xl font-black text-white">Alur status</h3>
+        <h3 className="text-xl font-black text-white">
+          Alur Status Tontonan
+        </h3>
 
         <p className="mb-5 mt-1 text-sm text-neutral-400">
-          Status yang kamu pilih saat mencatat menentukan di mana judulnya
-          muncul.
+          Status menentukan di mana tontonan kamu ditampilkan.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -150,7 +197,7 @@ export default function Tentang() {
             <Link
               key={item.status}
               to={item.rute}
-              className="group rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 transition duration-300 hover:-translate-y-1 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/20"
+              className="group rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 transition duration-300 hover:-translate-y-1 hover:border-red-600/50"
             >
               <span
                 className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${item.gaya}`}
@@ -158,7 +205,9 @@ export default function Tentang() {
                 {item.status}
               </span>
 
-              <p className="mt-4 text-xs text-neutral-500">Masuk ke</p>
+              <p className="mt-4 text-xs text-neutral-500">
+                Masuk ke
+              </p>
 
               <p className="mt-1 flex items-center justify-between text-lg font-black text-white">
                 {item.tujuan}
@@ -173,7 +222,9 @@ export default function Tentang() {
 
       {/* Tips */}
       <section className="mb-14">
-        <h3 className="mb-5 text-xl font-black text-white">Tips singkat</h3>
+        <h3 className="mb-5 text-xl font-black text-white">
+          Tips Singkat
+        </h3>
 
         <div className="grid gap-4 sm:grid-cols-3">
           {tips.map((item) => (
@@ -181,7 +232,9 @@ export default function Tentang() {
               key={item.judul}
               className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5"
             >
-              <p className="text-sm font-bold text-red-400">{item.judul}</p>
+              <p className="text-sm font-bold text-red-400">
+                {item.judul}
+              </p>
 
               <p className="mt-2 text-sm leading-relaxed text-neutral-400">
                 {item.isi}
@@ -191,7 +244,7 @@ export default function Tentang() {
         </div>
       </section>
 
-      {/* Dibuat oleh */}
+      {/* Dibuat Oleh */}
       <section className="relative overflow-hidden rounded-3xl border border-red-600/40 bg-neutral-950 p-6 sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgba(220,38,38,0.25),transparent_50%)]" />
 
