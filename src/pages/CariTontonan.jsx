@@ -137,8 +137,18 @@ export default function CariTontonan() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Menyimpan hasil halaman yang sudah pernah dibuka.
+  // State modal sinopsis.
+  const [sinopsisTerbuka, setSinopsisTerbuka] = useState(false);
+  const [filmDipilih, setFilmDipilih] = useState(null);
+  const [sinopsis, setSinopsis] = useState("");
+  const [loadingSinopsis, setLoadingSinopsis] = useState(false);
+  const [errorSinopsis, setErrorSinopsis] = useState("");
+
+  // Cache rekomendasi.
   const cache = useRef({});
+
+  // Cache sinopsis agar tidak mengambil data yang sama berulang kali.
+  const cacheSinopsis = useRef({});
 
   useEffect(() => {
     let masihAktif = true;
@@ -190,7 +200,6 @@ export default function CariTontonan() {
 
         if (!masihAktif) return;
 
-        // Menggabungkan hasil film dan serial.
         const gabungan = hasil.flatMap((kelompok) =>
           (kelompok.hasil.results || []).map((item) => ({
             ...item,
@@ -198,7 +207,6 @@ export default function CariTontonan() {
           }))
         );
 
-        // Menghindari data film yang sama.
         const unik = Array.from(
           new Map(
             gabungan.map((item) => [
@@ -208,13 +216,12 @@ export default function CariTontonan() {
           ).values()
         );
 
-        // Mengurutkan berdasarkan rating tertinggi.
         unik.sort(
           (a, b) =>
             (b.vote_average || 0) - (a.vote_average || 0)
         );
 
-        // Maksimal 10 film dalam satu halaman.
+        // Maksimal 10 poster per halaman, sesuai kode awal.
         const sepuluhFilm = unik.slice(0, 10);
 
         const jumlahHalaman = Math.max(
@@ -246,6 +253,81 @@ export default function CariTontonan() {
       masihAktif = false;
     };
   }, [kategori, negara, halaman]);
+
+  // Mengambil sinopsis Indonesia, lalu Inggris jika kosong.
+  async function bukaSinopsis(item) {
+    setFilmDipilih(item);
+    setSinopsisTerbuka(true);
+    setSinopsis("");
+    setErrorSinopsis("");
+
+    const jenis = item.media_type;
+    const kunci = `${jenis}-${item.id}`;
+
+    // Menggunakan cache jika sinopsis pernah diambil.
+    if (cacheSinopsis.current[kunci]) {
+      setSinopsis(cacheSinopsis.current[kunci]);
+      return;
+    }
+
+    setLoadingSinopsis(true);
+
+    try {
+      // Prioritas bahasa Indonesia.
+      const urlIndonesia =
+        `https://api.themoviedb.org/3/${jenis}/${item.id}` +
+        `?api_key=${KEY}&language=id-ID`;
+
+      const responseIndonesia = await fetch(urlIndonesia);
+
+      if (!responseIndonesia.ok) {
+        throw new Error("Gagal mengambil sinopsis.");
+      }
+
+      const dataIndonesia = await responseIndonesia.json();
+
+      let hasilSinopsis = dataIndonesia.overview?.trim() || "";
+
+      // Jika Indonesia kosong, coba bahasa Inggris.
+      if (!hasilSinopsis) {
+        const urlInggris =
+          `https://api.themoviedb.org/3/${jenis}/${item.id}` +
+          `?api_key=${KEY}&language=en-US`;
+
+        const responseInggris = await fetch(urlInggris);
+
+        if (!responseInggris.ok) {
+          throw new Error("Gagal mengambil sinopsis bahasa Inggris.");
+        }
+
+        const dataInggris = await responseInggris.json();
+
+        hasilSinopsis = dataInggris.overview?.trim() || "";
+      }
+
+      if (hasilSinopsis) {
+        cacheSinopsis.current[kunci] = hasilSinopsis;
+        setSinopsis(hasilSinopsis);
+      } else {
+        setSinopsis(
+          "Sinopsis belum tersedia dalam bahasa Indonesia maupun bahasa Inggris."
+        );
+      }
+    } catch {
+      setErrorSinopsis(
+        "Sinopsis gagal dimuat. Periksa koneksi internet dan coba lagi."
+      );
+    } finally {
+      setLoadingSinopsis(false);
+    }
+  }
+
+  function tutupSinopsis() {
+    setSinopsisTerbuka(false);
+    setFilmDipilih(null);
+    setSinopsis("");
+    setErrorSinopsis("");
+  }
 
   function pilihKategori(nama) {
     setKategori(nama);
@@ -366,9 +448,12 @@ export default function CariTontonan() {
               : "";
 
             return (
-              <article
+              <button
                 key={`${item.media_type}-${item.id}`}
-                className="group overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:-translate-y-1 hover:border-red-600/60 hover:shadow-xl hover:shadow-red-950/20"
+                type="button"
+                onClick={() => bukaSinopsis(item)}
+                aria-label={`Lihat sinopsis ${judul}`}
+                className="group overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 text-left transition duration-300 hover:-translate-y-1 hover:border-red-600/60 hover:shadow-xl hover:shadow-red-950/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
                 <div className="relative aspect-[2/3] overflow-hidden bg-neutral-800">
                   {poster ? (
@@ -402,8 +487,12 @@ export default function CariTontonan() {
                   <p className="mt-2 text-xs text-neutral-500">
                     {tahun || "Tahun tidak tersedia"}
                   </p>
+
+                  <p className="mt-2 text-xs font-semibold text-red-400">
+                    Lihat sinopsis →
+                  </p>
                 </div>
-              </article>
+              </button>
             );
           })}
         </div>
@@ -445,6 +534,104 @@ export default function CariTontonan() {
       <p className="mt-6 text-center text-xs text-neutral-600">
         Data film dan poster disediakan oleh TMDB.
       </p>
+
+      {/* Modal sinopsis */}
+      {sinopsisTerbuka && filmDipilih && (
+        <div
+          onClick={tutupSinopsis}
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="judul-sinopsis"
+            onClick={(e) => e.stopPropagation()}
+            className="relative my-auto w-full max-w-2xl overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl shadow-black/50"
+          >
+            <button
+              type="button"
+              onClick={tutupSinopsis}
+              aria-label="Tutup sinopsis"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/70 text-xl text-white transition hover:border-red-500 hover:bg-red-600"
+            >
+              ×
+            </button>
+
+            <div className="grid gap-5 p-5 sm:grid-cols-[150px_1fr] sm:p-7">
+              <div className="mx-auto w-36 overflow-hidden rounded-2xl bg-neutral-900 sm:mx-0 sm:w-full">
+                {filmDipilih.poster_path ? (
+                  <img
+                    src={`https://image.tmdb.org/t/p/w342${filmDipilih.poster_path}`}
+                    alt={`Poster ${filmDipilih.title || filmDipilih.name}`}
+                    className="aspect-[2/3] h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex aspect-[2/3] items-center justify-center p-3 text-center text-xs text-neutral-500">
+                    Poster tidak tersedia
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 pt-1">
+                <p className="mb-2 text-xs font-bold uppercase tracking-[2px] text-red-500">
+                  Detail Tontonan
+                </p>
+
+                <h3
+                  id="judul-sinopsis"
+                  className="pr-8 text-xl font-black text-white sm:text-2xl"
+                >
+                  {filmDipilih.title || filmDipilih.name}
+                </h3>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+                  <span className="rounded-full bg-neutral-800 px-3 py-1">
+                    {filmDipilih.media_type === "movie" ? "Film" : "Serial"}
+                  </span>
+
+                  <span>
+                    {tahunFilm(filmDipilih) || "Tahun tidak tersedia"}
+                  </span>
+
+                  <span className="font-bold text-yellow-400">
+                    ★ {Number(filmDipilih.vote_average || 0).toFixed(1)}
+                  </span>
+                </div>
+
+                <div className="mt-6">
+                  <h4 className="mb-3 text-sm font-bold text-white">
+                    Sinopsis
+                  </h4>
+
+                  {loadingSinopsis ? (
+                    <div className="flex items-center gap-3 py-5">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-neutral-700 border-t-red-500" />
+
+                      <p className="text-sm text-neutral-400">
+                        Mengambil sinopsis...
+                      </p>
+                    </div>
+                  ) : errorSinopsis ? (
+                    <p className="rounded-xl border border-red-500/20 bg-red-950/20 p-4 text-sm text-red-400">
+                      {errorSinopsis}
+                    </p>
+                  ) : (
+                    <p className="text-sm leading-7 text-neutral-300">
+                      {sinopsis}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-neutral-800 px-5 py-4 text-center sm:px-7">
+              <p className="text-[11px] text-neutral-600">
+                Sinopsis dan informasi tontonan disediakan oleh TMDB.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
