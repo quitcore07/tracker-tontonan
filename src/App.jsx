@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from "react";
 import {
   Routes,
@@ -47,6 +48,7 @@ const halamanPribadi = [
 // FUNGSI MEMBACA DATA AKUN
 // =====================================
 
+// Mengambil informasi pengguna dari localStorage.
 function ambilUserTersimpan() {
   try {
     return JSON.parse(localStorage.getItem("user")) || null;
@@ -55,6 +57,7 @@ function ambilUserTersimpan() {
   }
 }
 
+// Mengambil daftar akun yang pernah digunakan.
 function ambilDaftarAkun() {
   try {
     const data = JSON.parse(
@@ -65,36 +68,6 @@ function ambilDaftarAkun() {
   } catch {
     return [];
   }
-}
-
-// =====================================
-// TEKS BERJALAN
-// =====================================
-
-function TeksBerjalan({ tontonan }) {
-  if (tontonan.length === 0) return null;
-
-  const durasi = Math.max(20, tontonan.length * 4) + "s";
-
-  return (
-    <div className="overflow-hidden bg-red-700 py-1 text-xs font-semibold">
-      <div className="jalur" style={{ animationDuration: durasi }}>
-        {[1, 2].map((salinan) => (
-          <div
-            key={salinan}
-            className="grup"
-            aria-hidden={salinan === 2}
-          >
-            {tontonan.map((t) => (
-              <span key={t.id} className="px-4 whitespace-nowrap">
-                ▶ {t.judul} • {t.status}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // =====================================
@@ -136,6 +109,7 @@ export default function App() {
   const lokasi = useLocation();
   const navigate = useNavigate();
 
+  // Memeriksa jenis halaman yang sedang dibuka.
   const halamanAuth =
     lokasi.pathname === "/login" ||
     lokasi.pathname === "/register";
@@ -208,6 +182,7 @@ export default function App() {
 
         const hasil = await response.json();
 
+        // Memeriksa apakah sesi login masih berlaku.
         if (response.status === 401) {
           localStorage.removeItem("token");
           localStorage.removeItem("user");
@@ -230,6 +205,7 @@ export default function App() {
           );
         }
 
+        // Menyesuaikan data dari database untuk frontend.
         const data = (hasil.data || []).map((t) => ({
           ...t,
 
@@ -273,6 +249,7 @@ export default function App() {
     setKonfirmasiLogout(false);
   }
 
+  // Menghapus sesi login pengguna.
   function keluar() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -313,6 +290,7 @@ export default function App() {
     setLihatPasswordGanti(false);
   }
 
+  // Memverifikasi akun tujuan melalui backend.
   async function konfirmasiGantiAkun(e) {
     e.preventDefault();
 
@@ -430,22 +408,24 @@ export default function App() {
   }, [lokasi.pathname]);
 
   // =====================================
-  // STYLE NAVIGASI
+  // STYLE NAVIGASI MINIMALIS
   // =====================================
 
-  function kelas({ isActive }) {
+  // Mengatur tampilan tombol navigasi aktif dan tidak aktif.
+   function kelas({ isActive }) {
     return isActive
-      ? "block px-4 py-3 md:px-3 md:py-2 rounded-lg font-bold text-white bg-red-600"
-      : "block px-4 py-3 md:px-3 md:py-2 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors";
-  }
+    ? "inline-flex w-fit items-center rounded-lg px-3 py-1.5 text-sm font-semibold leading-5 text-white bg-red-600 transition-colors"
+    : "inline-flex w-fit items-center rounded-lg px-3 py-1.5 text-sm leading-5 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors";
+}
 
   // =====================================
   // TAMPILAN
   // =====================================
 
   return (
-    <div className="latar min-h-screen flex flex-col text-white">
+    <div className="latar flex min-h-screen flex-col text-white">
 
+      {/* SPLASH SCREEN */}
       {splash && !loading && !halamanAuth && (
         <SplashScreen
           tontonan={tontonan}
@@ -460,27 +440,32 @@ export default function App() {
       ===================================== */}
 
       {!halamanAuth && (
-        <div className="sticky top-0 z-20 bg-black border-b border-red-800">
+        <div className="sticky top-0 z-20 border-b border-neutral-800 bg-black">
           <div className="relative">
+
+            {/* LOGO DAN TOMBOL MENU MOBILE */}
             <Header
               menuOpen={menuOpen}
               onMenuToggle={() => setMenuOpen(!menuOpen)}
             />
 
+            {/* MENU NAVIGASI UTAMA */}
             <nav
               className={`
                 ${menuOpen ? "flex" : "hidden"}
                 absolute top-full left-0 right-0 z-30
                 max-h-[calc(100dvh-120px)]
                 overflow-y-auto overscroll-contain
-                flex-col gap-1
-                bg-black border-t border-neutral-800
-                px-4 py-4 shadow-xl
+                flex-col items-start gap-1
+                border-t border-neutral-800
+                bg-black px-4 py-3 shadow-xl
                 md:static md:flex md:max-h-none
-                md:flex-row md:flex-wrap md:overflow-visible
-                md:border-t-0 md:py-3 md:shadow-none
+                md:flex-row md:flex-wrap md:items-center md:gap-2
+                md:overflow-visible
+                md:border-t-0 md:py-2 md:shadow-none
               `}
             >
+              {/* LINK HALAMAN */}
               <NavLink to="/" end className={kelas}>
                 Beranda
               </NavLink>
@@ -517,12 +502,12 @@ export default function App() {
                   MENU AKUN
               ===================================== */}
 
-              <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-neutral-800 md:mt-0 md:ml-auto md:pt-0 md:border-t-0">
+              <div className="mt-3 flex flex-col gap-2 border-t border-neutral-800 pt-3 md:ml-auto md:mt-0 md:border-t-0 md:pt-0">
 
                 {token && user ? (
                   <div className="relative">
 
-                    {/* Tombol buka tutup akun */}
+                    {/* TOMBOL BUKA TUTUP AKUN */}
                     <button
                       type="button"
                       onClick={() =>
@@ -552,7 +537,7 @@ export default function App() {
                       </span>
                     </button>
 
-                    {/* Isi dropdown */}
+                    {/* ISI DROPDOWN AKUN */}
                     {dropdownAkun && (
                       <div className="mt-2 overflow-hidden rounded-2xl border border-neutral-700 bg-neutral-950 shadow-2xl md:absolute md:right-0 md:top-full md:mt-3 md:w-72">
 
@@ -566,7 +551,7 @@ export default function App() {
                           </p>
                         </div>
 
-                        {/* Daftar akun tersimpan */}
+                        {/* DAFTAR AKUN TERSIMPAN */}
                         <div className="p-3">
                           <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
                             Ganti Akun
@@ -620,7 +605,7 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* Tombol logout */}
+                        {/* TOMBOL LOGOUT */}
                         <div className="border-t border-neutral-800 p-3">
                           <button
                             type="button"
@@ -635,6 +620,7 @@ export default function App() {
                     )}
                   </div>
                 ) : (
+                  /* TOMBOL LOGIN DAN REGISTER */
                   <div className="flex flex-col gap-2 md:flex-row">
                     <NavLink
                       to="/login"
@@ -654,19 +640,17 @@ export default function App() {
               </div>
             </nav>
           </div>
-
-          <TeksBerjalan tontonan={tontonan} />
         </div>
       )}
 
       {/* =====================================
-          HALAMAN
+          HALAMAN DAN ROUTING
       ===================================== */}
 
       <div key={lokasi.pathname} className="halaman flex-1">
         <Routes>
 
-          {/* Halaman umum */}
+          {/* HALAMAN UMUM */}
           <Route
             path="/"
             element={<Beranda tontonan={tontonan} />}
@@ -682,7 +666,7 @@ export default function App() {
             element={<CaraPakai />}
           />
 
-          {/* Halaman pribadi */}
+          {/* HALAMAN PRIBADI */}
           <Route
             path="/tambah"
             element={
@@ -740,7 +724,7 @@ export default function App() {
             }
           />
 
-          {/* Login dan Register */}
+          {/* LOGIN DAN REGISTER */}
           <Route
             path="/login"
             element={<Login />}
@@ -754,6 +738,7 @@ export default function App() {
         </Routes>
       </div>
 
+      {/* FOOTER DAN AUDIO */}
       {!halamanAuth && <Footer />}
 
       {!halamanAuth && <AmbientSound />}
@@ -833,6 +818,7 @@ export default function App() {
               </p>
             </div>
 
+            {/* FORM VERIFIKASI PASSWORD */}
             <form
               onSubmit={konfirmasiGantiAkun}
               className="space-y-4"
@@ -856,6 +842,7 @@ export default function App() {
                     autoFocus
                   />
 
+                  {/* TOMBOL LIHAT PASSWORD */}
                   <button
                     type="button"
                     onClick={() =>
@@ -874,6 +861,7 @@ export default function App() {
                 melalui server dan tidak disimpan di perangkat.
               </p>
 
+              {/* TOMBOL AKSI GANTI AKUN */}
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"

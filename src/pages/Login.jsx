@@ -21,7 +21,7 @@ const posterData = [
 
 function BackgroundCinematic() {
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black">
+    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
       <div
         className="absolute inset-[-25%] grid grid-cols-3 gap-3 opacity-60 sm:grid-cols-4 lg:grid-cols-6"
         style={{ transform: "rotate(-9deg) scale(1.12)" }}
@@ -315,7 +315,7 @@ export default function Login() {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="mt-7 w-full text-center text-sm font-medium text-neutral-400 transition hover:text-white"
+          className="relative z-20 mt-7 w-full cursor-pointer text-center text-sm font-medium text-neutral-400 transition hover:text-white"
         >
           ← Kembali sebagai pengunjung
         </button>

@@ -1,5 +1,7 @@
+
 import { Link } from "react-router";
 
+// DAFTAR MENU DAN FUNGSI SETIAP HALAMAN
 const menu = [
   {
     nomor: "01",
@@ -73,6 +75,7 @@ const menu = [
   },
 ];
 
+// ALUR PERPINDAHAN TONTONAN BERDASARKAN STATUS
 const alurStatus = [
   {
     status: "Mau ditonton",
@@ -94,6 +97,7 @@ const alurStatus = [
   },
 ];
 
+// INFORMASI FITUR TAMBAHAN
 const tips = [
   {
     judul: "Batas episode otomatis",
@@ -109,6 +113,7 @@ const tips = [
   },
 ];
 
+// TEKNOLOGI YANG DIGUNAKAN
 const teknologi = [
   "React",
   "Vite",
@@ -124,10 +129,11 @@ const teknologi = [
 export default function Tentang() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-      {/* Header */}
+
+      {/* HEADER HALAMAN */}
       <div className="mb-12">
         <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
-          Panduan
+          How to Use
         </p>
 
         <h2 className="text-3xl font-black text-white sm:text-4xl">
@@ -141,7 +147,7 @@ export default function Tentang() {
         </p>
       </div>
 
-      {/* Daftar Menu */}
+      {/* DAFTAR MENU DAN PENJELASANNYA */}
       <section className="mb-14">
         <h3 className="mb-2 text-xl font-black text-white">
           Kenali Setiap Menu
@@ -171,6 +177,7 @@ export default function Tentang() {
                 {item.isi}
               </p>
 
+              {/* TOMBOL MENU */}
               <Link
                 to={item.tujuan}
                 className="mt-4 inline-block rounded-full border border-red-500/40 px-4 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-600 hover:text-white active:scale-95"
@@ -182,7 +189,7 @@ export default function Tentang() {
         </div>
       </section>
 
-      {/* Alur Status */}
+      {/* PENJELASAN ALUR STATUS TONTONAN */}
       <section className="mb-14">
         <h3 className="text-xl font-black text-white">
           Alur Status Tontonan
@@ -220,31 +227,7 @@ export default function Tentang() {
         </div>
       </section>
 
-      {/* Tips */}
-      <section className="mb-14">
-        <h3 className="mb-5 text-xl font-black text-white">
-          Tips Singkat
-        </h3>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          {tips.map((item) => (
-            <div
-              key={item.judul}
-              className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5"
-            >
-              <p className="text-sm font-bold text-red-400">
-                {item.judul}
-              </p>
-
-              <p className="mt-2 text-sm leading-relaxed text-neutral-400">
-                {item.isi}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Dibuat Oleh */}
+      {/* INFORMASI PEMBUAT APLIKASI */}
       <section className="relative overflow-hidden rounded-3xl border border-red-600/40 bg-neutral-950 p-6 sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgba(220,38,38,0.25),transparent_50%)]" />
 
@@ -266,6 +249,7 @@ export default function Tentang() {
               Untuk mata kuliah Web Application Development.
             </p>
 
+            {/* DAFTAR TEKNOLOGI */}
             <div className="mt-4 flex flex-wrap gap-2">
               {teknologi.map((nama) => (
                 <span

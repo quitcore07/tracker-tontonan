@@ -1,13 +1,22 @@
+
 import { useState, useEffect } from "react";
 import { daftarKategori } from "../data/tontonan";
 
 const KEY = import.meta.env.VITE_TMDB_KEY;
 
 export default function Watchlist({ tontonan, setTontonan }) {
+  // =====================================
+  // STATE
+  // =====================================
+
   const [kategori, setKategori] = useState("Semua");
   const [idKonfirmasi, setIdKonfirmasi] = useState(null);
   const [menghapus, setMenghapus] = useState(false);
   const [tahunRilis, setTahunRilis] = useState({});
+
+  // =====================================
+  // FILTER WATCHLIST
+  // =====================================
 
   // Watchlist hanya menampilkan tontonan berstatus Mau ditonton.
   const daftarWatchlist = tontonan.filter(
@@ -19,6 +28,10 @@ export default function Watchlist({ tontonan, setTontonan }) {
     kategori === "Semua"
       ? daftarWatchlist
       : daftarWatchlist.filter((t) => t.kategori === kategori);
+
+  // =====================================
+  // MENGAMBIL TAHUN RILIS DARI TMDB
+  // =====================================
 
   // Penanda agar request TMDB tidak diulang setiap render.
   const daftarKey = daftarWatchlist
@@ -33,6 +46,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
     async function ambilTahunRilis() {
       if (!KEY || !daftarKey) return;
 
+      // Menghindari request berulang untuk judul yang sama.
       const daftarUnik = [
         ...new Map(
           daftarWatchlist
@@ -43,6 +57,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
 
       const hasil = {};
 
+      // Mengambil detail film atau serial dari TMDB.
       await Promise.all(
         daftarUnik.map(async (t) => {
           try {
@@ -74,6 +89,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         })
       );
 
+      // Memperbarui tahun rilis jika komponen masih aktif.
       if (aktif) {
         setTahunRilis((sebelumnya) => ({
           ...sebelumnya,
@@ -88,6 +104,10 @@ export default function Watchlist({ tontonan, setTontonan }) {
       aktif = false;
     };
   }, [daftarKey]);
+
+  // =====================================
+  // HAPUS TONTONAN
+  // =====================================
 
   // Menghapus tontonan dari database.
   async function hapus(id) {
@@ -119,6 +139,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         );
       }
 
+      // Memperbarui daftar setelah data berhasil dihapus.
       setTontonan((sebelumnya) =>
         sebelumnya.filter((t) => t.id !== id)
       );
@@ -132,8 +153,14 @@ export default function Watchlist({ tontonan, setTontonan }) {
     }
   }
 
+  // =====================================
+  // TAMPILAN
+  // =====================================
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+
+      {/* HEADER HALAMAN */}
       <div className="mb-8">
         <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
           My Collection
@@ -148,7 +175,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         </p>
       </div>
 
-      {/* Filter kategori */}
+      {/* FILTER KATEGORI */}
       <div className="mb-10 flex flex-wrap gap-2">
         {["Semua", ...daftarKategori].map((k) => (
           <button
@@ -166,7 +193,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         ))}
       </div>
 
-      {/* Watchlist kosong */}
+      {/* TAMPILAN JIKA WATCHLIST KOSONG */}
       {daftarWatchlist.length === 0 && (
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900 p-10 text-center">
           <div className="mb-3 text-4xl">🎬</div>
@@ -181,7 +208,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         </div>
       )}
 
-      {/* Daftar Watchlist */}
+      {/* DAFTAR WATCHLIST */}
       {tampil.length > 0 && (
         <section>
           <div className="mb-5 flex items-center justify-between">
@@ -200,7 +227,8 @@ export default function Watchlist({ tontonan, setTontonan }) {
                 key={t.id}
                 className="group overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:-translate-y-1 hover:border-red-600/60 hover:shadow-xl hover:shadow-red-950/20"
               >
-                {/* Poster */}
+
+                {/* POSTER TONTONAN */}
                 <div className="relative aspect-[2/3] overflow-hidden bg-neutral-800">
                   {t.poster ? (
                     <img
@@ -220,17 +248,19 @@ export default function Watchlist({ tontonan, setTontonan }) {
                     </div>
                   )}
 
+                  {/* LABEL FORMAT */}
                   <span className="absolute left-2 top-2 rounded-full bg-black/80 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
                     {t.format || "Tontonan"}
                   </span>
                 </div>
 
-                {/* Informasi tontonan */}
+                {/* INFORMASI TONTONAN */}
                 <div className="p-3">
                   <h4 className="line-clamp-2 min-h-10 text-sm font-bold text-white">
                     {t.judul}
                   </h4>
 
+                  {/* KATEGORI DAN TAHUN RILIS */}
                   <p className="mt-1 text-xs text-neutral-500">
                     {t.kategori}
                     {tahunRilis[`${t.tmdbId}-${t.format}`]
@@ -238,23 +268,27 @@ export default function Watchlist({ tontonan, setTontonan }) {
                       : ""}
                   </p>
 
-                  {/* Episode untuk Serial */}
-                  {t.format === "Serial" && (
+                  {/* INFORMASI EPISODE UNTUK SERIAL */}
+                  {t.format === "Serial" ? (
                     <p className="mt-2 text-xs font-medium text-neutral-400">
                       Mulai dari episode:{" "}
                       <span className="font-bold text-red-400">
                         {Number(t.episode) || 0}
                       </span>
                     </p>
+                  ) : (
+                    // Ruang kosong agar posisi tombol Film sejajar dengan Serial.
+                    <div className="mt-2 h-4" />
                   )}
 
+                  {/* CATATAN TONTONAN */}
                   {t.catatan && (
                     <p className="mt-2 line-clamp-2 text-xs text-neutral-400">
                       {t.catatan}
                     </p>
                   )}
 
-                  {/* Konfirmasi hapus */}
+                  {/* KONFIRMASI HAPUS */}
                   {idKonfirmasi === t.id ? (
                     <div className="mt-4">
                       <p className="mb-2 text-xs text-neutral-300">
@@ -297,7 +331,7 @@ export default function Watchlist({ tontonan, setTontonan }) {
         </section>
       )}
 
-      {/* Kategori tidak memiliki tontonan */}
+      {/* PESAN JIKA KATEGORI YANG DIPILIH KOSONG */}
       {daftarWatchlist.length > 0 && tampil.length === 0 && (
         <p className="rounded-2xl border border-neutral-800 bg-neutral-900 p-8 text-center text-sm text-neutral-400">
           Belum ada tontonan dalam kategori {kategori}.

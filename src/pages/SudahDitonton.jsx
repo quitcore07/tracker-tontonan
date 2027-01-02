@@ -721,7 +721,7 @@ export default function SudahDitonton({ tontonan, setTontonan }) {
       {/* HEADER */}
       <div className="mb-7">
         <p className="mb-2 text-[11px] font-bold uppercase tracking-[3px] text-red-500">
-          Watch History
+          Watched
         </p>
 
         <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">

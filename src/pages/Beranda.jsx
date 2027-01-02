@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Link } from "react-router";
 import { daftarStatus } from "../data/tontonan";
@@ -7,7 +8,7 @@ const KEY = import.meta.env.VITE_TMDB_KEY;
 const URL_BACKDROP = "https://image.tmdb.org/t/p/w1280";
 const URL_POSTER = "https://image.tmdb.org/t/p/w500";
 
-// Mengambil backdrop dan poster dari TMDB untuk satu judul.
+// Mengambil gambar dan tahun rilis dari TMDB.
 async function cariGambar(t) {
   if (!KEY) return null;
 
@@ -16,11 +17,11 @@ async function cariGambar(t) {
   try {
     let data = null;
 
-    // Jika punya ID TMDB, ambil langsung. Jika tidak, cari lewat judul.
     if (t.tmdbId) {
       const response = await fetch(
         `https://api.themoviedb.org/3/${jenis}/${t.tmdbId}?api_key=${KEY}`
       );
+
       if (response.ok) data = await response.json();
     } else {
       const response = await fetch(
@@ -28,6 +29,7 @@ async function cariGambar(t) {
           t.judul
         )}`
       );
+
       if (response.ok) {
         const json = await response.json();
         data = (json.results || [])[0];
@@ -36,15 +38,23 @@ async function cariGambar(t) {
 
     if (!data) return null;
 
+    const tanggal = data.release_date || data.first_air_date || "";
+
     return {
-      backdrop: data.backdrop_path ? URL_BACKDROP + data.backdrop_path : "",
-      poster: data.poster_path ? URL_POSTER + data.poster_path : "",
+      backdrop: data.backdrop_path
+        ? URL_BACKDROP + data.backdrop_path
+        : "",
+      poster: data.poster_path
+        ? URL_POSTER + data.poster_path
+        : "",
+      tahun: tanggal ? tanggal.substring(0, 4) : "",
     };
   } catch {
     return null;
   }
 }
 
+// ANIMASI BACKGROUND POSTER
 const gaya = `
   .beranda-latar {
     animation:
@@ -67,9 +77,61 @@ const gaya = `
   }
 `;
 
+// DAFTAR MENU BERANDA
+const menuBeranda = [
+  {
+    nomor: "01",
+    judul: "Rekomendasi & Pencarian",
+    isi: "Lihat rekomendasi sekaligus cari film dan serial melalui TMDB.",
+    tujuan: "/rekomendasi",
+  },
+  {
+    nomor: "02",
+    judul: "Login & Register",
+    isi: "Masuk atau buat akun untuk mengelola tontonan.",
+    tujuan: "/login",
+  },
+  {
+    nomor: "03",
+    judul: "Tambah Judul",
+    isi: "Catat judul baru ke daftar tontonanmu.",
+    tujuan: "/tambah",
+  },
+  {
+    nomor: "04",
+    judul: "Watchlist",
+    isi: "Lihat daftar tontonan yang ingin kamu ikuti.",
+    tujuan: "/daftar",
+  },
+  {
+    nomor: "05",
+    judul: "Progres Tontonan",
+    isi: "Pantau dan perbarui perkembangan tontonanmu.",
+    tujuan: "/progres",
+  },
+  {
+    nomor: "06",
+    judul: "Sudah Ditonton",
+    isi: "Lihat tontonan yang sudah selesai dan riwayat menonton.",
+    tujuan: "/riwayat",
+  },
+  {
+    nomor: "07",
+    judul: "Statistik Saya",
+    isi: "Lihat rangkuman aktivitas menontonmu.",
+    tujuan: "/statistik",
+  },
+  {
+    nomor: "08",
+    judul: "Cara Pakai",
+    isi: "Pelajari panduan penggunaan aplikasi.",
+    tujuan: "/tentang",
+  },
+];
+
 export default function Beranda({ tontonan }) {
   const [indeks, setIndeks] = useState(0);
-  const [gambar, setGambar] = useState({}); // gambar per id tontonan
+  const [gambar, setGambar] = useState({});
 
   const jumlah = tontonan.length;
   const pilihan = jumlah > 0 ? tontonan[indeks % jumlah] : null;
@@ -85,7 +147,7 @@ export default function Beranda({ tontonan }) {
     return () => clearTimeout(waktu);
   }, [indeks, jumlah]);
 
-  // Mengambil gambar dari TMDB untuk judul yang sedang tampil.
+  // Mengambil informasi tontonan dari TMDB.
   useEffect(() => {
     if (!pilihan || gambar[pilihan.id]) return;
 
@@ -93,7 +155,10 @@ export default function Beranda({ tontonan }) {
 
     cariGambar(pilihan).then((hasil) => {
       if (aktif && hasil) {
-        setGambar((lama) => ({ ...lama, [pilihan.id]: hasil }));
+        setGambar((lama) => ({
+          ...lama,
+          [pilihan.id]: hasil,
+        }));
       }
     });
 
@@ -105,37 +170,38 @@ export default function Beranda({ tontonan }) {
   const dataGambar = pilihan ? gambar[pilihan.id] : null;
 
   const urlLatar = dataGambar?.backdrop || "";
-  const urlPoster = pilihan ? pilihan.poster || dataGambar?.poster || "" : "";
+  const urlPoster = pilihan
+    ? pilihan.poster || dataGambar?.poster || ""
+    : "";
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <style>{gaya}</style>
 
       {/* HERO */}
-      <section className="mb-10 text-center">
+      <section className="mb-8 text-center">
         <h2 className="judul-banner text-3xl font-black text-white sm:text-5xl">
           Semua tontonanmu,{" "}
           <span className="text-red-500">satu tempat.</span>
         </h2>
 
         <p className="mx-auto mt-3 max-w-xl text-sm text-neutral-300 sm:text-base">
-          Simpan film, series, dan anime yang ingin, sedang, atau sudah kamu
+          Simpan film, serial, dan anime yang ingin, sedang, atau sudah kamu
           tonton.
         </p>
       </section>
 
-      {/* KARTU PILIHAN */}
+      {/* POSTER PILIHAN */}
       {pilihan ? (
-        <section className="mx-auto max-w-[960px]">
-          <article className="relative overflow-hidden rounded-3xl border border-red-600/50 bg-neutral-950 shadow-2xl shadow-red-950/30">
-            {/* Gambar latar: backdrop dari TMDB, cadangan poster yang di-zoom */}
+        <section className="mx-auto max-w-[850px]">
+          <article className="relative overflow-hidden rounded-2xl border border-red-600/40 bg-neutral-950 shadow-xl shadow-red-950/20">
             {urlLatar ? (
               <img
                 key={`latar-${urlLatar}`}
                 src={urlLatar}
                 alt=""
                 aria-hidden="true"
-                className="beranda-latar absolute inset-0 h-full w-full object-cover"
+                className="beranda-latar absolute inset-0 h-full w-full object-cover brightness-[0.85] saturate-[0.85]"
               />
             ) : (
               urlPoster && (
@@ -144,58 +210,95 @@ export default function Beranda({ tontonan }) {
                   src={urlPoster}
                   alt=""
                   aria-hidden="true"
-                  className="beranda-latar absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-sm"
+                  className="beranda-latar absolute inset-0 h-full w-full scale-125 object-cover brightness-[0.85] saturate-[0.85] opacity-40 blur-sm"
                 />
               )
             )}
 
-            {/* Gelap di kiri supaya teks terbaca, gambar tetap terlihat di kanan */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/10" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+            {/* OVERLAY BACKGROUND */}
+            <div className="absolute inset-0 bg-black/35" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/35 to-black/25" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/10" />
 
-            {/* Semburat merah di pojok kanan atas */}
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgba(220,38,38,0.35),transparent_45%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_0%,rgba(220,38,38,0.12),transparent_45%)]" />
 
             <div
               key={pilihan.id}
-              className="pudar relative flex min-h-[320px] items-center justify-between gap-4 p-5 sm:min-h-[415px] sm:gap-8 sm:p-10"
+              className="relative flex min-h-[250px] items-center justify-between gap-4 p-4 sm:min-h-[310px] sm:gap-6 sm:p-7"
             >
-              {/* Teks */}
+              {/* INFORMASI TONTONAN */}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-red-300 sm:text-sm">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-red-300 sm:text-xs">
                   Pilihan dari watchlist kamu
                 </p>
 
-                <h3 className="mt-2 break-words text-2xl font-black leading-tight text-white sm:text-4xl">
+                <h3 className="mt-2 break-words text-xl font-black leading-tight text-white sm:text-3xl">
                   {pilihan.judul}
                 </h3>
 
-                <p className="mt-2 text-xs text-neutral-200 sm:text-base">
-                  {pilihan.kategori}
-                  {" • "}
-                  {pilihan.status}
-                  {pilihan.format !== "Film" &&
-                    ` • Ep ${pilihan.episode || 0}`}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-300 sm:text-sm">
+                  {dataGambar?.tahun && (
+                    <span>{dataGambar.tahun}</span>
+                  )}
 
-                <div className="mt-5 flex flex-wrap gap-2 sm:mt-7">
-                  <Link
-                    to="/progres"
-                    className="rounded-lg bg-red-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 active:scale-95 sm:px-6 sm:py-3.5 sm:text-sm"
-                  >
-                    ▶ Lihat Progres
-                  </Link>
+                  {dataGambar?.tahun && <span>•</span>}
 
-                  <Link
-                    to="/daftar"
-                    className="rounded-lg bg-white/15 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-white/25 active:scale-95 sm:px-6 sm:py-3.5 sm:text-sm"
-                  >
-                    Lihat Watchlist
-                  </Link>
+                  <span>{pilihan.format}</span>
+
+                  <span>•</span>
+
+                  <span>{pilihan.kategori}</span>
                 </div>
 
-                {/* Indikator (ukuran dikunci inline supaya tidak tertimpa CSS global) */}
-                <div className="mt-6 flex flex-wrap items-center gap-1.5 sm:mt-8">
+                <div className="mt-4">
+                  <span
+                    className={`inline-block rounded-full px-3 py-1 text-[10px] font-bold sm:text-xs ${
+                      pilihan.status === "Selesai"
+                        ? "bg-green-500/15 text-green-400"
+                        : pilihan.status === "Sedang ditonton"
+                          ? "bg-red-500/15 text-red-400"
+                          : "bg-neutral-700/70 text-neutral-200"
+                    }`}
+                  >
+                    {pilihan.status}
+                  </span>
+                </div>
+
+                {pilihan.format !== "Film" && (
+                  <p className="mt-3 text-xs text-neutral-300">
+                    Episode {pilihan.episode || 0}
+                    {pilihan.totalEpisode
+                      ? ` / ${pilihan.totalEpisode}`
+                      : ""}
+                  </p>
+                )}
+              </div>
+
+              {/* POSTER DAN INDIKATOR */}
+              <div className="flex shrink-0 flex-col items-center gap-3">
+                {urlPoster ? (
+                  <img
+                    key={urlPoster}
+                    src={urlPoster}
+                    alt={`Poster ${pilihan.judul}`}
+                    loading="eager"
+                    decoding="async"
+                    className="beranda-latar aspect-[2/3] w-28 rounded-lg object-cover shadow-xl shadow-black/70 ring-1 ring-white/15 sm:w-48"
+                    style={{
+                      animation: "beranda-pudar 0.6s ease-out both",
+                    }}
+                  />
+                ) : (
+                  <div className="flex aspect-[2/3] w-28 flex-col items-center justify-center gap-2 rounded-lg bg-neutral-900 text-center ring-1 ring-white/10 sm:w-48">
+                    <span className="text-3xl">🎬</span>
+                    <p className="px-2 text-[10px] text-neutral-500">
+                      Memuat poster...
+                    </p>
+                  </div>
+                )}
+
+                {/* INDIKATOR POSTER */}
+                <div className="flex items-center justify-center gap-1.5">
                   {tontonan.map((t, nomor) => {
                     const aktif = t.id === pilihan.id;
 
@@ -207,8 +310,8 @@ export default function Beranda({ tontonan }) {
                         aria-label={"Tampilkan " + t.judul}
                         aria-current={aktif ? "true" : undefined}
                         style={{
-                          width: aktif ? 28 : 6,
-                          height: 6,
+                          width: aktif ? 22 : 5,
+                          height: 5,
                           minWidth: 0,
                           minHeight: 0,
                           padding: 0,
@@ -226,46 +329,24 @@ export default function Beranda({ tontonan }) {
                   })}
                 </div>
               </div>
-
-              {/* Poster */}
-              <div className="w-28 shrink-0 sm:w-52">
-                {urlPoster ? (
-                  <img
-                    key={urlPoster}
-                    src={urlPoster}
-                    alt={`Poster ${pilihan.judul}`}
-                    loading="eager"
-                    decoding="async"
-                    className="beranda-latar aspect-[2/3] w-full rounded-xl object-cover shadow-2xl shadow-black/70 ring-1 ring-white/15"
-                    style={{ animation: "beranda-pudar 0.6s ease-out both" }}
-                  />
-                ) : (
-                  <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-2 rounded-xl bg-neutral-900 text-center ring-1 ring-white/10">
-                    <span className="text-4xl">🎬</span>
-                    <p className="px-2 text-[10px] text-neutral-500 sm:text-xs">
-                      Memuat poster...
-                    </p>
-                  </div>
-                )}
-              </div>
             </div>
           </article>
         </section>
       ) : (
-        <section className="mx-auto max-w-[960px] rounded-3xl border border-neutral-800 bg-neutral-900 p-10 text-center">
-          <div className="mb-3 text-5xl">🎬</div>
+        <section className="mx-auto max-w-[850px] rounded-2xl border border-neutral-800 bg-neutral-900 p-7 text-center">
+          <div className="mb-2 text-4xl">🎬</div>
 
-          <h3 className="text-lg font-bold text-white">
+          <h3 className="text-base font-bold text-white">
             Belum ada tontonan
           </h3>
 
-          <p className="mt-2 text-sm text-neutral-400">
-            Mulai buat koleksi film, series, dan anime favoritmu.
+          <p className="mt-2 text-xs text-neutral-400">
+            Mulai buat koleksi film, serial, dan anime favoritmu.
           </p>
 
           <Link
             to="/tambah"
-            className="mt-5 inline-block rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700"
+            className="mt-4 inline-block rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700"
           >
             + Catat Tontonan Pertama
           </Link>
@@ -273,7 +354,7 @@ export default function Beranda({ tontonan }) {
       )}
 
       {/* STATISTIK */}
-      <section className="mx-auto mt-8 grid max-w-[960px] grid-cols-3 gap-3 sm:gap-5">
+      <section className="mx-auto mt-6 grid max-w-[850px] grid-cols-3 gap-2.5 sm:gap-4">
         {daftarStatus.map((status) => {
           const jumlahStatus = tontonan.filter(
             (t) => t.status === status
@@ -282,18 +363,67 @@ export default function Beranda({ tontonan }) {
           return (
             <div
               key={status}
-              className="rounded-2xl border border-neutral-800 bg-neutral-900/80 px-2 py-5 text-center sm:py-7"
+              className="rounded-xl border border-neutral-800 bg-neutral-900/80 px-2 py-3 text-center sm:py-4"
             >
-              <p className="text-3xl font-black text-red-500 sm:text-4xl">
+              <p className="text-2xl font-black text-red-500 sm:text-3xl">
                 {jumlahStatus}
               </p>
 
-              <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
+              <p className="mt-1 text-[10px] text-neutral-400 sm:text-xs">
                 {status}
               </p>
             </div>
           );
         })}
+      </section>
+
+      {/* JELAJAHI MENU */}
+      <section className="mx-auto mt-12 max-w-[850px]">
+        <div className="mb-5">
+          <p className="text-[10px] font-bold uppercase tracking-[2px] text-red-500">
+            Jelajahi
+          </p>
+
+          <h3 className="mt-1 text-xl font-bold text-white sm:text-2xl">
+            Semua Menu
+          </h3>
+
+          <p className="mt-1 text-xs text-neutral-400">
+            Akses fitur Tracker Tontonan langsung dari sini.
+          </p>
+        </div>
+
+        {/* DAFTAR MENU DENGAN DESAIN MINIMALIS */}
+        <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+          {menuBeranda.map((item) => (
+            <Link
+              key={item.nomor}
+              to={item.tujuan}
+              className="group flex items-center gap-4 border-b border-neutral-800/80 py-4 transition-colors duration-200 hover:border-red-500/60"
+            >
+              {/* NOMOR MENU */}
+              <span className="text-xs font-medium tabular-nums text-neutral-600 transition-colors group-hover:text-red-500">
+                {item.nomor}
+              </span>
+
+              {/* INFORMASI MENU */}
+              <div className="min-w-0 flex-1">
+                <h4 className="text-sm font-semibold text-neutral-200 transition-colors group-hover:text-red-400">
+                  {item.judul}
+                </h4>
+
+                <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+                  {item.isi}
+                </p>
+              </div>
+
+              {/* PANAH NAVIGASI */}
+              <span className="shrink-0 text-sm text-neutral-600 transition-all duration-200 group-hover:translate-x-1 group-hover:text-red-500">
+                →
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
     </main>
   );

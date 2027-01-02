@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
@@ -9,11 +10,19 @@ import {
 const KEY = import.meta.env.VITE_TMDB_KEY;
 const API_URL = "http://localhost:5000/api/tontonan";
 
+// =====================================
+// STYLE INPUT DAN TOMBOL
+// =====================================
+
 const gaya =
   "w-full bg-neutral-900 border border-neutral-800 rounded-2xl px-4 py-3 text-white outline-none transition focus:border-red-600 focus:ring-1 focus:ring-red-600";
 
 const tombolKecil =
   "flex h-11 w-11 items-center justify-center rounded-full bg-neutral-800 text-xl font-bold text-white transition hover:bg-red-600 active:scale-95";
+
+// =====================================
+// DAFTAR NEGARA
+// =====================================
 
 const negaraAsia = [
   "ID", "JP", "KR", "CN", "TH", "MY", "SG", "PH",
@@ -25,6 +34,11 @@ const negaraEropa = [
   "SE", "NO", "DK", "FI", "PL", "RU", "IE", "AT"
 ];
 
+// =====================================
+// FUNGSI TANGGAL
+// =====================================
+
+// Mengambil tanggal hari ini.
 function tanggalHariIni() {
   const sekarang = new Date();
   const tahun = sekarang.getFullYear();
@@ -34,6 +48,7 @@ function tanggalHariIni() {
   return `${tahun}-${bulan}-${hari}`;
 }
 
+// Memeriksa format tanggal, tanggal hari ini, dan tanggal rilis.
 function tanggalValid(tanggal, tanggalRilis = "") {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false;
 
@@ -52,6 +67,7 @@ function tanggalValid(tanggal, tanggalRilis = "") {
   return true;
 }
 
+// Mengubah tanggal menjadi format Indonesia.
 function formatTanggal(tanggal) {
   if (!tanggal) return "-";
 
@@ -62,13 +78,17 @@ function formatTanggal(tanggal) {
   });
 }
 
-// Input tanggal manual.
+// =====================================
+// INPUT TANGGAL MANUAL
+// =====================================
+
 function InputTanggal({ value, onChange }) {
   const bagian = (value || "").split("-");
   const [tahun, setTahun] = useState(bagian[0] || "");
   const [bulan, setBulan] = useState(bagian[1] || "");
   const [hari, setHari] = useState(bagian[2] || "");
 
+  // Menggabungkan tanggal, bulan, dan tahun.
   function kirimTanggal(h, b, t) {
     if (h.length === 2 && b.length === 2 && t.length === 4) {
       onChange(`${t}-${b}-${h}`);
@@ -77,18 +97,21 @@ function InputTanggal({ value, onChange }) {
     }
   }
 
+  // Mengatur input hari.
   function ubahHari(nilai) {
     const angka = nilai.replace(/\D/g, "").slice(0, 2);
     setHari(angka);
     kirimTanggal(angka, bulan, tahun);
   }
 
+  // Mengatur input bulan.
   function ubahBulan(nilai) {
     const angka = nilai.replace(/\D/g, "").slice(0, 2);
     setBulan(angka);
     kirimTanggal(hari, angka, tahun);
   }
 
+  // Mengatur input tahun.
   function ubahTahun(nilai) {
     const angka = nilai.replace(/\D/g, "").slice(0, 4);
     setTahun(angka);
@@ -140,7 +163,11 @@ function InputTanggal({ value, onChange }) {
   );
 }
 
-// Menentukan kategori berdasarkan informasi TMDB.
+// =====================================
+// MENENTUKAN KATEGORI DARI TMDB
+// =====================================
+
+// Menentukan kategori berdasarkan bahasa, genre, dan negara asal.
 function tentukanKategori(item, detail) {
   const bahasa = item.original_language;
   const genre = detail.genres?.map((g) => g.id) || item.genre_ids || [];
@@ -165,9 +192,14 @@ function tentukanKategori(item, detail) {
   return "Eropa";
 }
 
+// =====================================
+// HALAMAN TAMBAH CATAT TONTONAN
+// =====================================
+
 export default function Tambah({ tontonan, setTontonan }) {
   const hariIni = tanggalHariIni();
 
+  // State utama data tontonan.
   const [judul, setJudul] = useState("");
   const [kategori, setKategori] = useState(daftarKategori[0]);
   const [format, setFormat] = useState(daftarFormat[0]);
@@ -176,17 +208,24 @@ export default function Tambah({ tontonan, setTontonan }) {
   const [status, setStatus] = useState(daftarStatus[0]);
   const [catatan, setCatatan] = useState("");
 
+  // State tanggal tontonan.
   const [tanggalSelesai, setTanggalSelesai] = useState(hariIni);
   const [tanggalRilis, setTanggalRilis] = useState("");
 
+  // State pencarian TMDB.
   const [hasilCari, setHasilCari] = useState([]);
   const [loading, setLoading] = useState(false);
   const [errorCari, setErrorCari] = useState("");
 
+  // State informasi judul yang dipilih.
   const [poster, setPoster] = useState("");
   const [tmdbId, setTmdbId] = useState(null);
   const [judulDipilih, setJudulDipilih] = useState(false);
   const [menyimpan, setMenyimpan] = useState(false);
+
+  // =====================================
+  // PENCARIAN JUDUL TMDB
+  // =====================================
 
   useEffect(() => {
     if (judul.trim().length < 2 || judulDipilih) {
@@ -200,6 +239,7 @@ export default function Tambah({ tontonan, setTontonan }) {
       return;
     }
 
+    // Memberi jeda agar pencarian tidak dilakukan setiap ketikan.
     const waktuTunggu = setTimeout(async () => {
       setLoading(true);
       setErrorCari("");
@@ -213,6 +253,7 @@ export default function Tambah({ tontonan, setTontonan }) {
 
         const data = await response.json();
 
+        // Mengambil maksimal enam hasil film atau serial.
         const hasil = (data.results || [])
           .filter(
             (item) =>
@@ -233,7 +274,11 @@ export default function Tambah({ tontonan, setTontonan }) {
     return () => clearTimeout(waktuTunggu);
   }, [judul, judulDipilih]);
 
-  // Memilih judul dan mengambil informasi aslinya.
+  // =====================================
+  // MEMILIH JUDUL DARI TMDB
+  // =====================================
+
+  // Mengambil informasi lengkap dari judul yang dipilih.
   async function pilihJudul(item) {
     const nama = item.title || item.name;
     const jenis = item.media_type;
@@ -254,6 +299,7 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTotalEpisode(0);
     setErrorCari("");
 
+    // Mengambil tanggal rilis awal dari hasil pencarian.
     const rilisAwal =
       jenis === "movie"
         ? item.release_date
@@ -270,6 +316,7 @@ export default function Tambah({ tontonan, setTontonan }) {
 
       const detail = await response.json();
 
+      // Mengambil kategori dan informasi episode.
       setKategori(tentukanKategori(item, detail));
 
       const tanggalDetail =
@@ -289,7 +336,11 @@ export default function Tambah({ tontonan, setTontonan }) {
     }
   }
 
-  // Mencari judul yang sama.
+  // =====================================
+  // MEMERIKSA DATA TONTONAN YANG SAMA
+  // =====================================
+
+  // Mencocokkan judul menggunakan TMDB ID atau nama.
   function judulSama(item) {
     if (tmdbId && item.tmdbId) {
       return String(item.tmdbId) === String(tmdbId);
@@ -303,12 +354,14 @@ export default function Tambah({ tontonan, setTontonan }) {
 
   const tontonanAda = tontonan.find((item) => judulSama(item));
 
+  // Memeriksa apakah judul sudah selesai ditonton.
   const tontonanSelesai =
     tontonanAda?.status === "Selesai" ? tontonanAda : null;
 
   const tanggalRilisDipakai =
     tontonanAda?.releaseDate || tanggalRilis;
 
+  // Mengosongkan pilihan judul agar bisa mencari judul lain.
   function gantiJudul() {
     setJudul("");
     setPoster("");
@@ -326,11 +379,17 @@ export default function Tambah({ tontonan, setTontonan }) {
     setErrorCari("");
   }
 
+  // =====================================
+  // VALIDASI EPISODE DAN STATUS
+  // =====================================
+
+  // Membatasi episode agar tidak kurang dari nol atau melebihi total.
   function batasiEpisode(nilai) {
     const angka = Math.max(Math.floor(Number(nilai) || 0), 0);
     return totalEpisode > 0 ? Math.min(angka, totalEpisode) : angka;
   }
 
+  // Mengatur input episode agar hanya menerima angka.
   function ketikEpisode(teks) {
     const angka = teks.replace(/\D/g, "");
 
@@ -342,6 +401,7 @@ export default function Tambah({ tontonan, setTontonan }) {
     setEpisode(batasiEpisode(angka));
   }
 
+  // Serial belum bisa ditandai selesai jika episode masih nol.
   const belumNonton =
     format === "Serial" && Number(episode) < 1;
 
@@ -350,9 +410,11 @@ export default function Tambah({ tontonan, setTontonan }) {
       ? daftarStatus[0]
       : status;
 
+  // Memeriksa apakah episode sudah mencapai jumlah maksimal.
   const mencapaiBatas =
     totalEpisode > 0 && Number(episode) >= totalEpisode;
 
+  // Mengembalikan seluruh form ke kondisi awal.
   function resetForm() {
     setJudul("");
     setKategori(daftarKategori[0]);
@@ -369,11 +431,15 @@ export default function Tambah({ tontonan, setTontonan }) {
     setTanggalRilis("");
   }
 
+  // =====================================
+  // MENYIMPAN DATA KE DATABASE
+  // =====================================
+
   // Menyimpan data baru atau memperbarui judul yang sudah ada.
   async function simpan() {
     if (!judul.trim() || menyimpan) return;
 
-    // Ambil token login terbaru dari localStorage.
+    // Mengambil token login terbaru dari localStorage.
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -383,6 +449,7 @@ export default function Tambah({ tontonan, setTontonan }) {
       return;
     }
 
+    // Judul selesai harus menggunakan fitur Tonton Lagi.
     if (tontonanSelesai) {
       toast.error("Judul ini sudah selesai ditonton.", {
         description:
@@ -391,6 +458,7 @@ export default function Tambah({ tontonan, setTontonan }) {
       return;
     }
 
+    // Memeriksa tanggal jika statusnya selesai.
     if (statusDipakai === "Selesai") {
       if (!tanggalSelesai) {
         toast.error("Tanggal selesai menonton wajib diisi.");
@@ -419,7 +487,11 @@ export default function Tambah({ tontonan, setTontonan }) {
         Authorization: `Bearer ${token}`,
       };
 
-      // Jika judul sudah ada, perbarui data yang sama menggunakan PUT.
+      // =====================================
+      // MEMPERBARUI DATA YANG SUDAH ADA
+      // =====================================
+
+      // Jika judul sudah ada, perbarui data menggunakan PUT.
       if (tontonanAda) {
         const riwayatLama = Array.isArray(tontonanAda.riwayatTonton)
           ? tontonanAda.riwayatTonton
@@ -427,6 +499,7 @@ export default function Tambah({ tontonan, setTontonan }) {
 
         let riwayatBaru = riwayatLama;
 
+        // Membuat riwayat awal ketika status berubah menjadi sedang ditonton.
         if (
           tontonanAda.status === "Mau ditonton" &&
           statusDipakai === "Sedang ditonton" &&
@@ -441,6 +514,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           ];
         }
 
+        // Menambahkan tanggal selesai pada siklus tontonan aktif.
         if (statusDipakai === "Selesai") {
           if (riwayatBaru.length === 0) {
             riwayatBaru = [
@@ -475,6 +549,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           }
         }
 
+        // Menyiapkan data perubahan untuk backend.
         const dataPerubahan = {
           kategori,
           format,
@@ -505,6 +580,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           );
         }
 
+        // Memperbarui data pada tampilan setelah berhasil disimpan.
         setTontonan((sebelumnya) =>
           sebelumnya.map((item) =>
             item.id === tontonanAda.id
@@ -521,7 +597,11 @@ export default function Tambah({ tontonan, setTontonan }) {
         return;
       }
 
-      // Jika belum ada, buat data baru menggunakan POST.
+      // =====================================
+      // MENAMBAHKAN DATA BARU
+      // =====================================
+
+      // Membuat riwayat awal sesuai status tontonan.
       const riwayatAwal =
         statusDipakai === "Sedang ditonton"
           ? [
@@ -541,6 +621,7 @@ export default function Tambah({ tontonan, setTontonan }) {
               ]
             : [];
 
+      // Menyiapkan seluruh data sebelum dikirim ke backend.
       const itemBaru = {
         judul: judul.trim(),
         kategori,
@@ -570,6 +651,7 @@ export default function Tambah({ tontonan, setTontonan }) {
         );
       }
 
+      // Menampilkan data baru tanpa perlu memuat ulang halaman.
       setTontonan((sebelumnya) => [
         ...sebelumnya,
         hasil.data,
@@ -592,6 +674,10 @@ export default function Tambah({ tontonan, setTontonan }) {
     }
   }
 
+  // =====================================
+  // KONDISI TAMPILAN
+  // =====================================
+
   const modeRewatch = Boolean(tontonanSelesai);
 
   const tanggalSelesaiValid =
@@ -600,9 +686,16 @@ export default function Tambah({ tontonan, setTontonan }) {
 
   return (
     <main className="max-w-xl mx-auto px-6 py-10">
-      <h2 className="text-3xl font-black mb-2">
-        Catat Tontonan
-      </h2>
+      {/* Judul halaman */}
+      <div className="mb-2">
+        <p className="text-sm font-semibold tracking-widest text-red-500">
+          ADD TO WATCHLIST
+        </p>
+
+        <h2 className="text-3xl font-black">
+          Tambah Catat Tontonan
+        </h2>
+      </div>
 
       <p className="mb-6 text-sm text-neutral-400">
         Catat film atau serial yang ingin, sedang, atau sudah kamu tonton.
@@ -631,6 +724,7 @@ export default function Tambah({ tontonan, setTontonan }) {
             </p>
           )}
 
+          {/* Daftar hasil pencarian */}
           {hasilCari.length > 0 && (
             <div className="absolute top-full left-0 right-0 z-20 mt-2 overflow-hidden rounded-2xl border border-neutral-700 bg-neutral-900 shadow-xl">
               {hasilCari.map((item) => {
@@ -684,7 +778,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           )}
         </div>
 
-        {/* Informasi judul */}
+        {/* Informasi judul yang dipilih */}
         {judulDipilih && (
           <div className="flex items-center gap-4 rounded-2xl border border-neutral-800 bg-neutral-900 p-3">
             {poster && (
@@ -726,7 +820,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </div>
         )}
 
-        {/* Informasi jika judul sudah ada */}
+        {/* Informasi jika judul sudah ada di daftar */}
         {tontonanAda && (
           <div className="rounded-2xl border border-red-500/40 bg-red-950/20 p-4">
             <p className="text-sm font-bold text-red-400">
@@ -744,7 +838,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </div>
         )}
 
-        {/* Kategori */}
+        {/* Pilihan kategori */}
         <label className="flex flex-col gap-2 text-sm text-neutral-400">
           Kategori
 
@@ -760,7 +854,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </select>
         </label>
 
-        {/* Format */}
+        {/* Pilihan format */}
         <label className="flex flex-col gap-2 text-sm text-neutral-400">
           Format
 
@@ -776,7 +870,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </select>
         </label>
 
-        {/* Episode */}
+        {/* Input progres episode untuk serial */}
         {format === "Serial" && (
           <div className="flex flex-col gap-2">
             <label className="text-sm text-neutral-400">
@@ -838,7 +932,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </div>
         )}
 
-        {/* Status */}
+        {/* Pilihan status tontonan */}
         <label className="flex flex-col gap-2 text-sm text-neutral-400">
           Status
 
@@ -859,6 +953,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </select>
         </label>
 
+        {/* Pemberitahuan jika episode masih nol */}
         {belumNonton && (
           <p className="rounded-2xl border border-red-500/50 bg-red-950/20 px-4 py-3 text-sm text-red-400">
             Pilihan <b>"Selesai"</b> masih terkunci.
@@ -866,7 +961,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </p>
         )}
 
-        {/* Tanggal selesai */}
+        {/* Input tanggal selesai jika status selesai */}
         {statusDipakai === "Selesai" && (
           <div className="flex flex-col gap-2 text-sm text-neutral-400">
             <label>Selesai ditonton pada</label>
@@ -899,7 +994,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </div>
         )}
 
-        {/* Tanggal input otomatis */}
+        {/* Menampilkan tanggal pencatatan otomatis */}
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900/60 px-4 py-3">
           <p className="text-xs text-neutral-500">
             Tanggal dicatat otomatis
@@ -910,7 +1005,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           </p>
         </div>
 
-        {/* Catatan */}
+        {/* Catatan tambahan */}
         <input
           value={catatan}
           onChange={(e) => setCatatan(e.target.value)}
@@ -918,6 +1013,7 @@ export default function Tambah({ tontonan, setTontonan }) {
           className={gaya}
         />
 
+        {/* Tombol menyimpan atau memperbarui data */}
         <button
           type="button"
           onClick={simpan}

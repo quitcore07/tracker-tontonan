@@ -1,9 +1,14 @@
+
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 
 const API_URL = "http://localhost:5000/api/tontonan";
 const KEY = import.meta.env.VITE_TMDB_KEY;
+
+// =====================================
+// MENGAMBIL TANGGAL HARI INI
+// =====================================
 
 function tanggalHariIni() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -12,10 +17,15 @@ function tanggalHariIni() {
 }
 
 export default function ProgresTontonan({ tontonan, setTontonan }) {
+  // =====================================
+  // STATE
+  // =====================================
+
   const [menyimpan, setMenyimpan] = useState([]);
   const [inputEpisode, setInputEpisode] = useState({});
   const [tahunRilis, setTahunRilis] = useState({});
 
+  // Menampilkan tontonan yang sedang diikuti.
   const daftarProgres = tontonan.filter(
     (t) => t.status === "Sedang ditonton"
   );
@@ -24,6 +34,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // MENGAMBIL TAHUN RILIS DARI TMDB
   // =====================================
 
+  // Membuat identitas unik berdasarkan ID TMDB dan format tontonan.
   const daftarKey = daftarProgres
     .filter((t) => t.tmdbId)
     .map((t) => `${t.tmdbId}-${t.format}`)
@@ -35,6 +46,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     async function ambilTahunRilis() {
       if (!KEY || !daftarKey) return;
 
+      // Menghindari permintaan data yang sama berulang kali.
       const daftarUnik = [
         ...new Map(
           daftarProgres
@@ -45,6 +57,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
       const hasil = {};
 
+      // Mengambil detail setiap tontonan dari TMDB.
       await Promise.all(
         daftarUnik.map(async (t) => {
           try {
@@ -76,6 +89,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
         })
       );
 
+      // Memperbarui tahun rilis jika komponen masih aktif.
       if (aktif) {
         setTahunRilis((sebelumnya) => ({
           ...sebelumnya,
@@ -95,6 +109,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // MENGAMBIL TOKEN LOGIN
   // =====================================
 
+  // Token digunakan untuk mengakses API yang membutuhkan login.
   function ambilHeaderAuth() {
     const token = localStorage.getItem("token");
 
@@ -116,6 +131,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // UPDATE TONTONAN
   // =====================================
 
+  // Menyimpan perubahan progres ke database melalui API.
   async function ubah(id, dataBaru) {
     if (menyimpan.includes(id)) return;
 
@@ -127,6 +143,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
     const payload = { ...dataBaru };
 
+    // Membuat atau memperbarui riwayat ketika tontonan selesai.
     if (dataBaru.status === "Selesai") {
       const riwayatLama = Array.isArray(tontonanLama.riwayatTonton)
         ? [...tontonanLama.riwayatTonton]
@@ -134,6 +151,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
       const hariIni = tanggalHariIni();
 
+      // Mencari siklus tontonan yang belum memiliki tanggal selesai.
       const indeksAktif = riwayatLama.findIndex(
         (item) =>
           typeof item === "object" &&
@@ -147,6 +165,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
           tanggalSelesai: hariIni,
         };
       } else {
+        // Membuat riwayat baru jika belum ada siklus aktif.
         const nomorTerakhir = riwayatLama.reduce(
           (maks, item) =>
             typeof item === "object" && item !== null
@@ -180,6 +199,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
         throw new Error(hasil.message || "Gagal memperbarui tontonan.");
       }
 
+      // Memperbarui data pada tampilan setelah database berhasil diubah.
       setTontonan((sebelumnya) =>
         sebelumnya.map((t) => (t.id === id ? hasil.data : t))
       );
@@ -203,6 +223,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // VALIDASI EPISODE
   // =====================================
 
+  // Memeriksa apakah serial sudah mencapai episode terakhir.
   function serialSudahSelesai(t, episodeSaatIni = t.episode) {
     const total = Number(t.totalEpisode) || 0;
     const episode = Number(episodeSaatIni) || 0;
@@ -214,9 +235,11 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // TANDAI SELESAI
   // =====================================
 
+  // Mengubah status tontonan menjadi selesai.
   function tandaiSelesai(t, episodeFinal = t.episode) {
     const format = t.format || "Serial";
 
+    // Serial harus mencapai episode terakhir sebelum diselesaikan.
     if (
       format === "Serial" &&
       !serialSudahSelesai(t, episodeFinal)
@@ -243,6 +266,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // TAMBAH EPISODE
   // =====================================
 
+  // Menambahkan progres satu episode.
   function tambahEpisode(t) {
     const episode = Math.max(Number(t.episode) || 0, 0);
     const maks = Number(t.totalEpisode) || 0;
@@ -266,6 +290,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // INPUT EPISODE MANUAL
   // =====================================
 
+  // Menyimpan episode berdasarkan angka yang dimasukkan pengguna.
   function simpanEpisodeManual(t) {
     const nilai = inputEpisode[t.id];
 
@@ -282,6 +307,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
     const angka = Math.max(Math.floor(Number(nilai) || 0), 0);
     const maks = Number(t.totalEpisode) || 0;
 
+    // Membatasi input agar tidak melebihi total episode.
     const episodeBaru =
       maks > 0 ? Math.min(angka, maks) : angka;
 
@@ -299,6 +325,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // RESET EPISODE
   // =====================================
 
+  // Mengembalikan progres episode ke angka nol.
   function resetEpisode(t) {
     const yakin = window.confirm(
       `Reset progres "${t.judul}" kembali ke episode 0? Riwayat tontonan tetap disimpan.`
@@ -318,6 +345,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
   // HAPUS TONTONAN
   // =====================================
 
+  // Menghapus data tontonan dari database.
   async function hapus(id) {
     if (menyimpan.includes(id)) return;
 
@@ -347,6 +375,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
         throw new Error(hasil.message || "Gagal menghapus tontonan.");
       }
 
+      // Menghilangkan data dari tampilan setelah berhasil dihapus.
       setTontonan((sebelumnya) =>
         sebelumnya.filter((t) => t.id !== id)
       );
@@ -384,6 +413,8 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+
+      {/* HEADER HALAMAN */}
       <div className="mb-8">
         <p className="mb-2 text-xs font-bold uppercase tracking-[3px] text-red-500">
           Watching Progress
@@ -398,6 +429,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
         </p>
       </div>
 
+      {/* TAMPILAN JIKA BELUM ADA PROGRES */}
       {daftarProgres.length === 0 && (
         <div className="rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center">
           <div className="mb-3 text-5xl">🎬</div>
@@ -412,12 +444,14 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
         </div>
       )}
 
+      {/* DAFTAR TONTONAN YANG SEDANG DIIKUTI */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {daftarProgres.map((t) => {
           const format = t.format || "Serial";
           const episode = Math.max(Number(t.episode) || 0, 0);
           const maks = Number(t.totalEpisode) || 0;
 
+          // Menghitung status batas episode dan persentase progres.
           const mencapaiBatas =
             maks > 0 && episode >= maks;
 
@@ -440,6 +474,8 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
               className="group overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900 transition duration-300 hover:border-red-600/50 hover:shadow-xl hover:shadow-red-950/10"
             >
               <div className="flex flex-col gap-5 p-4 sm:flex-row sm:gap-5 sm:p-5">
+
+                {/* POSTER DAN FORMAT TONTONAN */}
                 <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-neutral-800 sm:mx-0 sm:w-32">
                   {t.poster ? (
                     <img
@@ -463,8 +499,11 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                   </Badge>
                 </div>
 
+                {/* INFORMASI DAN PENGATURAN PROGRES */}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="mb-4">
+
+                    {/* KATEGORI, TAHUN RILIS, DAN STATUS */}
                     <div className="mb-2 flex flex-wrap items-center gap-2">
                       <Badge
                         variant="secondary"
@@ -479,10 +518,12 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       </Badge>
                     </div>
 
+                    {/* JUDUL TONTONAN */}
                     <h3 className="break-words text-xl font-black text-white">
                       {t.judul}
                     </h3>
 
+                    {/* INFORMASI SIKLUS WATCH ATAU REWATCH */}
                     {Array.isArray(t.riwayatTonton) &&
                       t.riwayatTonton.some(
                         (item) =>
@@ -510,6 +551,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       )}
                   </div>
 
+                  {/* INFORMASI PROGRES EPISODE ATAU FORMAT FILM */}
                   <div className="mb-5 rounded-2xl border border-neutral-800 bg-black/20 p-4">
                     {format === "Serial" ? (
                       <>
@@ -522,6 +564,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                             Episode
                           </span>
 
+                          {/* INPUT EPISODE MANUAL */}
                           <input
                             type="text"
                             inputMode="numeric"
@@ -559,6 +602,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                           Klik angka untuk mengubah episode secara manual.
                         </p>
 
+                        {/* BAR PERSENTASE PROGRES */}
                         {maks > 0 ? (
                           <div className="mt-3">
                             <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-800">
@@ -605,7 +649,10 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                     )}
                   </div>
 
+                  {/* TOMBOL PENGELOLAAN PROGRES */}
                   <div className="mt-auto flex flex-wrap gap-2">
+
+                    {/* TOMBOL KHUSUS SERIAL */}
                     {format === "Serial" && (
                       <>
                         <button
@@ -646,6 +693,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       </>
                     )}
 
+                    {/* TOMBOL SELESAI UNTUK FILM ATAU SERIAL LENGKAP */}
                     {(format !== "Serial" || mencapaiBatas) && (
                       <button
                         type="button"
@@ -657,6 +705,7 @@ export default function ProgresTontonan({ tontonan, setTontonan }) {
                       </button>
                     )}
 
+                    {/* TOMBOL HAPUS TONTONAN */}
                     <button
                       type="button"
                       disabled={sedangMenyimpan}
